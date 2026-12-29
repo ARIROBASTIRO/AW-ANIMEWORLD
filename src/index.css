@@ -79,3 +79,16 @@ select.field option { background: #181329; }
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
   html { scroll-behavior: auto; }
 }
+
+/* Site-wide button motion: lift + glow on hover, press on click */
+button, a.grad-btn, a.glass, .chip {
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, background-color .2s, border-color .2s, color .2s;
+}
+button:not(:disabled):hover, a.grad-btn:hover, a.glass:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+button:not(:disabled):active, a.grad-btn:active, a.glass:active {
+  transform: translateY(0) scale(.97);
+}
+.chip:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 6px 18px rgba(168,85,247,.35); }
+.chip:active { transform: scale(.95); }
