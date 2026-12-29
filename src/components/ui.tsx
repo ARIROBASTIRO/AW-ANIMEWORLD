@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Bookmark, Eye, Star } from 'lucide-react';
@@ -7,6 +8,43 @@ import { fmtNum, GENRE_FA, type Comic, type User } from '../lib/types';
 import { AW_LOGO } from '../assets/awLogo';
 
 export { AW_LOGO };
+
+export function FancySelect({ value, onChange, options, className = '', ariaLabel, disabled }: {
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  className?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  const current = options.find((o) => o.value === value) || options[0];
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <button type="button" disabled={disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="field w-full flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50">
+        <span className="truncate">{current?.label}</span>
+        <span className={`shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>▾</span>
+      </button>
+      <div className={`absolute z-40 top-full mt-2 inset-x-0 min-w-[10rem] glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-72 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
+        {options.map((o) => (
+          <button key={o.value} type="button" role="option" aria-selected={value === o.value}
+            onClick={() => { onChange(o.value); setOpen(false); }}
+            className={`w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${value === o.value ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
