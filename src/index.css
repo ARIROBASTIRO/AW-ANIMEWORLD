@@ -44,8 +44,8 @@ body::after {
 ::-webkit-scrollbar-thumb { background: #33265c; border-radius: 99px; }
 ::-webkit-scrollbar-track { background: #100d1d; }
 input, select, textarea { outline: none; }
-input:focus, select:focus, textarea:focus { border-color: rgba(168,85,247,.7) !important; box-shadow: 0 0 0 3px rgba(168,85,247,.18); }
-:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: rgba(168,85,247,.7) !important; box-shadow: 0 0 0 3px rgba(168,85,247,.18); }
+:focus-visible { outline: none; }
 .field {
   width: 100%; border-radius: .8rem; padding: .6rem .9rem; font-size: .9rem;
   background: rgba(16,13,29,.85); border: 1px solid rgba(168,85,247,.25); color: #faf7ff;
