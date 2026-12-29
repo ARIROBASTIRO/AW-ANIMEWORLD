@@ -4,7 +4,7 @@ import { LayoutGrid, List, Search, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { GENRES, GENRE_FA, type Comic, type ComicStatus, type ComicType } from '../lib/types';
-import { ComicCard, Cover, EmptyState, StatusBadge } from '../components/ui';
+import { ComicCard, Cover, EmptyState, FancySelect, StatusBadge } from '../components/ui';
 
 const PAGE_SIZE = 24;
 
@@ -78,25 +78,13 @@ export default function Explore({ fixedType, preset }: {
               placeholder={t('searchHint')} className="bg-transparent flex-1 border-0" style={{ boxShadow: 'none' }} />
           </label>
           {!fixedType && (
-            <select className="field !w-auto" value={type} onChange={(e) => setParam('type', e.target.value)} aria-label={t('type')}>
-              <option value="">{t('type')}: {t('all')}</option>
-              <option value="manhwa">{t('manhwa')}</option>
-              <option value="manga">{t('manga')}</option>
-            </select>
+            <FancySelect className="w-auto min-w-[9rem]" value={type} onChange={(v) => setParam('type', v)} ariaLabel={t('type')}
+              options={[{ value: '', label: `${t('type')}: ${t('all')}` }, { value: 'manhwa', label: t('manhwa') }, { value: 'manga', label: t('manga') }]} />
           )}
-          <select className="field !w-auto" value={status} onChange={(e) => setParam('status', e.target.value)} aria-label={t('status')}>
-            <option value="">{t('status')}: {t('all')}</option>
-            <option value="ongoing">{t('ongoing')}</option>
-            <option value="completed">{t('completed')}</option>
-            <option value="hiatus">{t('hiatus')}</option>
-          </select>
-          <select className="field !w-auto" value={sort} onChange={(e) => setParam('sort', e.target.value)} aria-label={t('sort')}>
-            <option value="popular">{t('mostPopular')}</option>
-            <option value="updated">{t('recentlyUpdated')}</option>
-            <option value="newest">{t('newest')}</option>
-            <option value="rated">{t('highestRated')}</option>
-            <option value="alpha">{t('alphabetical')}</option>
-          </select>
+          <FancySelect className="w-auto min-w-[9rem]" value={status} onChange={(v) => setParam('status', v)} ariaLabel={t('status')}
+            options={[{ value: '', label: `${t('status')}: ${t('all')}` }, { value: 'ongoing', label: t('ongoing') }, { value: 'completed', label: t('completed') }, { value: 'hiatus', label: t('hiatus') }]} />
+          <FancySelect className="w-auto min-w-[10rem]" value={sort} onChange={(v) => setParam('sort', v)} ariaLabel={t('sort')}
+            options={[{ value: 'popular', label: t('mostPopular') }, { value: 'updated', label: t('recentlyUpdated') }, { value: 'newest', label: t('newest') }, { value: 'rated', label: t('highestRated') }, { value: 'alpha', label: t('alphabetical') }]} />
           <div className="flex rounded-full border border-aw-purple/25 overflow-hidden">
             <button onClick={() => setView('grid')} aria-label={t('grid')}
               className={`p-2.5 ${view === 'grid' ? 'grad-btn text-white' : 'text-aw-muted'}`}><LayoutGrid size={16} /></button>
