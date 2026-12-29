@@ -129,3 +129,5 @@ docs/architecture.md    architecture notes
 
 Only publish content you have the rights to distribute. Reports from the
 comic/reader pages land in the Admin moderation queue for takedown review.
+
+<!-- deploy trigger: env vars configured -->
