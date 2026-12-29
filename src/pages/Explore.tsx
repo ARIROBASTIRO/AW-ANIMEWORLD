@@ -21,7 +21,9 @@ export default function Explore({ fixedType, preset }: {
   const q = params.get('q') || '';
   const type = fixedType || (params.get('type') as ComicType | null) || '';
   const status = (params.get('status') as ComicStatus | null) || '';
-  const genre = params.get('genre') || '';
+  const genres = (params.get('genre') || '').split(',').filter(Boolean);
+  const toggleGenre = (g: string) =>
+    setParam('genre', (genres.includes(g) ? genres.filter((x) => x !== g) : [...genres, g]).join(','));
   const sort = params.get('sort') || (preset === 'trending' ? 'popular' : preset === 'latest' ? 'updated' : 'popular');
 
   const setParam = (key: string, value: string) => {
@@ -36,7 +38,7 @@ export default function Explore({ fixedType, preset }: {
     let list = db.comics.filter((c) => c.published);
     if (type) list = list.filter((c) => c.type === type);
     if (status) list = list.filter((c) => c.status === status);
-    if (genre) list = list.filter((c) => c.genres.includes(genre));
+    if (genres.length) list = list.filter((c) => genres.every((g) => c.genres.includes(g)));
     if (needle) list = list.filter((c) =>
       c.title.toLowerCase().includes(needle) || c.titleFa.includes(q.trim()) ||
       c.description.toLowerCase().includes(needle) ||
@@ -52,13 +54,13 @@ export default function Explore({ fixedType, preset }: {
       alpha: (a, b) => a.title.localeCompare(b.title),
     };
     return [...list].sort(sorters[sort] || sorters.popular);
-  }, [db.comics, q, type, status, genre, sort]);
+  }, [db.comics, q, type, status, genres.join(','), sort]);
 
   const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const pageItems = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const heading = fixedType ? t(fixedType) : preset === 'latest' ? t('latest') : preset === 'trending' ? t('trending') : t('explore');
   const activeFilters = [
-    genre && { key: 'genre', label: lang === 'fa' ? GENRE_FA[genre] || genre : genre },
+    ...genres.map((g) => ({ key: `genre:${g}`, label: lang === 'fa' ? GENRE_FA[g] || g : g })),
     status && { key: 'status', label: t(status) },
     !fixedType && type && { key: 'type', label: t(type as ComicType) },
     q && { key: 'q', label: q },
@@ -104,9 +106,9 @@ export default function Explore({ fixedType, preset }: {
           </div>
         </div>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-          <button className={`chip ${!genre ? 'active' : ''}`} onClick={() => setParam('genre', '')}>{t('all')}</button>
+          <button className={`chip ${genres.length === 0 ? 'active' : ''}`} onClick={() => setParam('genre', '')}>{t('all')}</button>
           {GENRES.map((g) => (
-            <button key={g} className={`chip ${genre === g ? 'active' : ''}`} onClick={() => setParam('genre', genre === g ? '' : g)}>
+            <button key={g} className={`chip ${genres.includes(g) ? 'active' : ''}`} onClick={() => toggleGenre(g)}>
               {lang === 'fa' ? GENRE_FA[g] : g}
             </button>
           ))}
@@ -114,7 +116,7 @@ export default function Explore({ fixedType, preset }: {
         {activeFilters.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {activeFilters.map((f) => (
-              <button key={f.key} className="chip active" onClick={() => setParam(f.key, '')}>
+              <button key={f.key} className="chip active" onClick={() => f.key.startsWith('genre:') ? toggleGenre(f.key.slice(6)) : setParam(f.key, '')}>
                 {f.label}<X size={12} />
               </button>
             ))}
