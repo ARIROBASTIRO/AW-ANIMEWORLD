@@ -11,6 +11,7 @@ import {
   fmtNum, GENRES, GENRE_FA, slugify, uid,
   type Chapter, type Comic, type ComicStatus, type ComicType, type Role,
 } from '../lib/types';
+import JSZip from 'jszip';
 import { Avatar, Cover, EmptyState, PageArt } from '../components/ui';
 
 function Gate({ ownerOnly = false, children }: { ownerOnly?: boolean; children: React.ReactNode }) {
@@ -67,6 +68,7 @@ export function AdminPage() {
   const [dragOver, setDragOver] = useState(false);
   const [msg, setMsg] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
 
   const sortedComics = useMemo(
     () => [...db.comics].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)),
@@ -104,17 +106,52 @@ export function AdminPage() {
     if (!demo && supabase) void supabase.from('comics').delete().eq('id', comic.id);
   };
 
-  const addFiles = (files: FileList | File[]) => {
-    const imgs = [...files].filter((f) => f.type.startsWith('image/'));
+  const addFiles = async (files: FileList | File[]) => {
+    const IMG = /\.(jpe?g|png|webp|avif|gif)$/i;
+    const collected: { name: string; blob: Blob }[] = [];
+    for (const file of [...files]) {
+      if (/\.(zip|cbz)$/i.test(file.name)) {
+        try {
+          const zip = await JSZip.loadAsync(file);
+          const entries = Object.values(zip.files)
+            .filter((e) => !e.dir && IMG.test(e.name) && !e.name.includes('__MACOSX'));
+          for (const e of entries) {
+            collected.push({ name: e.name.split('/').pop() || e.name, blob: await e.async('blob') });
+          }
+        } catch { setMsg('ZIP خوانده نشد / Could not read ZIP'); }
+      } else if (file.type.startsWith('image/') || IMG.test(file.name)) {
+        collected.push({ name: file.name, blob: file });
+      }
+    }
     // Natural numeric sort: 001, 002, ... 010
-    imgs.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    imgs.forEach((file) => {
+    collected.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const loaded = await Promise.all(collected.map(({ name, blob }) => new Promise<{ id: string; url: string; name: string }>((resolve) => {
       const reader = new FileReader();
-      reader.onload = () => setPages((prev) => [...prev, {
-        id: uid(), url: String(reader.result), name: file.name,
-      }]);
-      reader.readAsDataURL(file);
-    });
+      reader.onload = () => resolve({ id: uid(), url: String(reader.result), name });
+      reader.readAsDataURL(blob);
+    })));
+    if (loaded.length) setPages((prev) => [...prev, ...loaded]);
+  };
+
+  const addDropped = async (dt: DataTransfer) => {
+    const files: File[] = [];
+    const walk = async (entry: any): Promise<void> => {
+      if (!entry) return;
+      if (entry.isFile) {
+        await new Promise<void>((res) => entry.file((f: File) => { files.push(f); res(); }, () => res()));
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        let batch: any[] = [];
+        do {
+          batch = await new Promise<any[]>((res) => reader.readEntries(res, () => res([])));
+          for (const e of batch) await walk(e);
+        } while (batch.length);
+      }
+    };
+    const entries = [...dt.items].map((i) => (i as any).webkitGetAsEntry?.()).filter(Boolean);
+    if (entries.length) { for (const e of entries) await walk(e); }
+    else files.push(...dt.files);
+    void addFiles(files);
   };
 
   const movePage = (i: number, delta: number) => {
@@ -302,14 +339,20 @@ export function AdminPage() {
             <div
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
               onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); void addDropped(e.dataTransfer); }}
               onClick={() => fileRef.current?.click()}
               className={`rounded-3xl border-2 border-dashed p-10 text-center cursor-pointer transition ${
                 dragOver ? 'border-aw-pink bg-aw-pink/10' : 'border-aw-purple/40 hover:border-aw-purple/80'}`}>
               <ImagePlus className="mx-auto text-aw-purple" size={40} />
               <p className="font-bold mt-3">{t('dropPages')}</p>
-              <p className="text-xs text-aw-muted mt-1">JPEG · PNG · WebP · AVIF — 001, 002, 003…</p>
-              <input ref={fileRef} type="file" accept="image/*" multiple hidden
+              <p className="text-xs text-aw-muted mt-1">JPEG · PNG · WebP · AVIF · ZIP · CBZ · Folder — 001, 002, 003…</p>
+              <button type="button" className="chip mt-3" onClick={(e) => { e.stopPropagation(); folderRef.current?.click(); }}>
+                انتخاب پوشه / Select folder
+              </button>
+              <input ref={folderRef} type="file" hidden multiple
+                {...({ webkitdirectory: '' } as any)}
+                onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ''; }} />
+              <input ref={fileRef} type="file" accept="image/*,.zip,.cbz" multiple hidden
                 onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
             </div>
 
