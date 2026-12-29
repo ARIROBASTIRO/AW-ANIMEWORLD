@@ -124,7 +124,7 @@ export default function Home() {
   if (loading) {
     return (
       <div className="mt-4 space-y-6">
-        <div className="skeleton rounded-[2rem] h-[440px] grid place-items-center"><img src={AW_LOGO} alt="ANIME WORLD" className="w-28 h-28 rounded-3xl object-cover floaty shadow-glow" /></div>
+        <div className="skeleton rounded-[2rem] h-[440px] grid place-items-center"><img src={AW_LOGO} alt="ANIME WORLD" className="w-28 h-28 rounded-3xl object-contain bg-black shadow-glow" /></div>
         <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton rounded-2xl aspect-[2/3]" />)}
         </div>
@@ -143,7 +143,7 @@ export default function Home() {
       ))}
       {comics.length > 0 && (
         <section className="mt-14 glass rounded-[2rem] p-8 md:p-12 text-center relative overflow-hidden">
-          <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-36 h-36 md:w-44 md:h-44 rounded-[2rem] object-cover mx-auto shadow-glow floaty border border-aw-purple/40" />
+          <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-36 h-36 md:w-44 md:h-44 rounded-[2rem] object-contain bg-black mx-auto shadow-glow border border-aw-purple/40" />
           <h2 className="text-2xl md:text-3xl font-black mt-3">{t('slogan')}</h2>
           <p className="text-aw-muted mt-2">{t('tagline')}</p>
           <Link to="/explore" className="inline-block mt-6 grad-btn text-white font-black px-8 py-3 rounded-full shadow-glow">
