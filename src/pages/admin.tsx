@@ -204,7 +204,6 @@ export function AdminPage() {
               <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as ComicType })} className="field">
                 <option value="manhwa">{t('manhwa')}</option>
                 <option value="manga">{t('manga')}</option>
-                <option value="manhua">{t('manhua')}</option>
               </select>
               <select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value as ComicStatus })} className="field">
                 <option value="ongoing">{t('ongoing')}</option>
