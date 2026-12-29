@@ -12,7 +12,7 @@ import {
   type Chapter, type Comic, type ComicStatus, type ComicType, type Role,
 } from '../lib/types';
 import JSZip from 'jszip';
-import { Avatar, Cover, EmptyState, PageArt } from '../components/ui';
+import { Avatar, Cover, EmptyState, FancySelect, PageArt } from '../components/ui';
 
 function Gate({ ownerOnly = false, children }: { ownerOnly?: boolean; children: React.ReactNode }) {
   const { user } = useStore();
@@ -64,7 +64,6 @@ export function AdminPage() {
   const [chNumber, setChNumber] = useState(1);
   const [chTitle, setChTitle] = useState('');
   const [chUnit, setChUnit] = useState<'چپتر' | 'فصل'>('چپتر');
-  const [unitOpen, setUnitOpen] = useState(false);
   const [chPublished, setChPublished] = useState(true);
   const [pages, setPages] = useState<{ id: string; url: string; name: string }[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -241,15 +240,10 @@ export function AdminPage() {
                 placeholder={t('author')} className="field" />
               <input value={editing.artist} onChange={(e) => setEditing({ ...editing, artist: e.target.value })}
                 placeholder={t('artist')} className="field" />
-              <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as ComicType })} className="field">
-                <option value="manhwa">{t('manhwa')}</option>
-                <option value="manga">{t('manga')}</option>
-              </select>
-              <select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value as ComicStatus })} className="field">
-                <option value="ongoing">{t('ongoing')}</option>
-                <option value="completed">{t('completed')}</option>
-                <option value="hiatus">{t('hiatus')}</option>
-              </select>
+              <FancySelect value={editing.type} onChange={(v) => setEditing({ ...editing, type: v as ComicType })}
+                options={[{ value: 'manhwa', label: t('manhwa') }, { value: 'manga', label: t('manga') }]} />
+              <FancySelect value={editing.status} onChange={(v) => setEditing({ ...editing, status: v as ComicStatus })}
+                options={[{ value: 'ongoing', label: t('ongoing') }, { value: 'completed', label: t('completed') }, { value: 'hiatus', label: t('hiatus') }]} />
               <input type="number" value={editing.year} onChange={(e) => setEditing({ ...editing, year: Number(e.target.value) })}
                 placeholder={t('year')} className="field" />
               <div className="flex gap-3 items-start">
@@ -349,26 +343,10 @@ export function AdminPage() {
           </h2>
           <form onSubmit={saveChapter} className="glass rounded-3xl p-6 mt-5 space-y-4">
             <div className="grid md:grid-cols-4 gap-3">
-              <select value={chapterComicId} onChange={(e) => setChapterComicId(e.target.value)} className="field" required>
-                <option value="">{t('comics')}…</option>
-                {sortedComics.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-              </select>
-              <div className="relative">
-                <button type="button" onClick={() => setUnitOpen((v) => !v)}
-                  className="field w-full flex items-center justify-between cursor-pointer" aria-haspopup="listbox" aria-expanded={unitOpen}>
-                  <span>{chUnit}</span>
-                  <span className={`transition-transform duration-300 ${unitOpen ? 'rotate-180' : ''}`}>▾</span>
-                </button>
-                <div className={`absolute z-30 top-full mt-2 inset-x-0 glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 ${unitOpen ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
-                  {(['چپتر', 'فصل'] as const).map((u) => (
-                    <button key={u} type="button" role="option" aria-selected={chUnit === u}
-                      onClick={() => { setChUnit(u); setUnitOpen(false); }}
-                      className={`w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${chUnit === u ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
-                      {u}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <FancySelect value={chapterComicId} onChange={setChapterComicId} ariaLabel={t('comics')}
+                options={[{ value: '', label: `${t('comics')}…` }, ...sortedComics.map((c) => ({ value: c.id, label: c.title }))]} />
+              <FancySelect value={chUnit} onChange={(v) => setChUnit(v as 'چپتر' | 'فصل')} ariaLabel="چپتر یا فصل"
+                options={[{ value: 'چپتر', label: 'چپتر' }, { value: 'فصل', label: 'فصل' }]} />
               <input type="number" min={0} step="0.5" value={chNumber}
                 onChange={(e) => setChNumber(Number(e.target.value))}
                 placeholder={t('chapterNumber')} className="field" required />
@@ -555,13 +533,9 @@ export function OwnerPage() {
                   <b>{u.displayName}</b>
                   <div className="text-xs text-aw-muted">@{u.username} · {u.email}</div>
                 </div>
-                <select value={u.role} disabled={u.id === user?.id} aria-label={t('role')}
-                  onChange={(e) => setRole(u.id, e.target.value as Role)} className="field !w-auto !py-1.5 !text-sm">
-                  <option value="user">user</option>
-                  <option value="moderator">moderator</option>
-                  <option value="admin">admin</option>
-                  <option value="owner">owner</option>
-                </select>
+                <FancySelect className="w-auto min-w-[8rem]" value={u.role} disabled={u.id === user?.id} ariaLabel={t('role')}
+                  onChange={(v) => setRole(u.id, v as Role)}
+                  options={['user', 'moderator', 'admin', 'owner'].map((r) => ({ value: r, label: r }))} />
                 {u.id !== user?.id && (
                   <button className={`chip ${u.suspended ? 'active' : '!text-rose-300 !border-rose-400/40'}`}
                     onClick={() => update((d) => ({
