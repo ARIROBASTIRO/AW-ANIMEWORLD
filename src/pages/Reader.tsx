@@ -1,0 +1,311 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Flag, Home,
+  Maximize, Settings2, X, ZoomIn, ZoomOut,
+} from 'lucide-react';
+import { useI18n } from '../lib/i18n';
+import { useStore } from '../lib/store';
+import { uid } from '../lib/types';
+import { PageArt } from '../components/ui';
+
+export default function Reader() {
+  const { comicSlug, chapterId } = useParams();
+  const { t, lang } = useI18n();
+  const { db, user, prefs, setPrefs, comicBySlug, chaptersOf, saveProgress, update } = useStore();
+  const navigate = useNavigate();
+  const [page, setPage] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [toolbar, setToolbar] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reported, setReported] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const lastSave = useRef(0);
+
+  const comic = comicSlug ? comicBySlug(comicSlug) : undefined;
+  const chapters = useMemo(() => (comic ? chaptersOf(comic.id) : []), [comic, chaptersOf]);
+  const chapter = chapters.find((c) => c.id === chapterId);
+  const chapterIndex = chapter ? chapters.findIndex((c) => c.id === chapter.id) : -1;
+  const prev = chapterIndex > 0 ? chapters[chapterIndex - 1] : undefined;
+  const next = chapterIndex >= 0 && chapterIndex < chapters.length - 1 ? chapters[chapterIndex + 1] : undefined;
+  const totalPages = chapter?.pages.length || 0;
+  const percent = totalPages ? Math.round(((page + 1) / totalPages) * 100) : 0;
+
+  // Restore saved page for this chapter.
+  useEffect(() => {
+    if (!comic || !chapter || !user) { setPage(0); return; }
+    const p = db.progress.find((x) => x.userId === user.id && x.comicId === comic.id && x.chapterId === chapter.id);
+    setPage(p ? Math.min(p.page, Math.max(0, chapter.pages.length - 1)) : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapterId]);
+
+  const persist = useCallback((pg: number) => {
+    if (!comic || !chapter || !user) return;
+    const now = Date.now();
+    if (now - lastSave.current < 800) return;
+    lastSave.current = now;
+    saveProgress(comic.id, chapter.id, pg, totalPages ? Math.round(((pg + 1) / totalPages) * 100) : 0);
+  }, [comic, chapter, user, totalPages, saveProgress]);
+
+  useEffect(() => { persist(page); }, [page, persist]);
+
+  const goNextChapter = useCallback(() => {
+    if (next && comic) navigate(`/read/${comic.slug}/${next.id}`);
+  }, [next, comic, navigate]);
+
+  const stepPage = useCallback((delta: number) => {
+    setPage((p) => {
+      const np = p + delta;
+      if (np >= totalPages) {
+        if (prefs.autoNext) goNextChapter();
+        return p;
+      }
+      return Math.max(0, np);
+    });
+  }, [totalPages, prefs.autoNext, goNextChapter]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (prefs.mode !== 'page') return;
+      const forward = prefs.direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+      const back = prefs.direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+      if (e.key === forward || e.key === ' ') { e.preventDefault(); stepPage(1); }
+      if (e.key === back) { e.preventDefault(); stepPage(-1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [prefs.mode, prefs.direction, stepPage]);
+
+  // Vertical mode: track scroll progress.
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el || !totalPages) return;
+    const ratio = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
+    const pg = Math.min(totalPages - 1, Math.floor(ratio * totalPages));
+    if (pg !== page) setPage(pg);
+  };
+
+  if (!comic) return <Navigate to="/explore" replace />;
+  if (!chapter) return <Navigate to={`/comic/${comic.slug}`} replace />;
+
+  const bg = prefs.background === 'black' ? '#000' : prefs.background === 'purple' ? '#150f2b' : '#0a0814';
+  const title = lang === 'fa' ? comic.titleFa : comic.title;
+
+  const markCompleted = () => {
+    if (user) saveProgress(comic.id, chapter.id, totalPages - 1, 100);
+    setPage(totalPages - 1);
+  };
+
+  const report = () => {
+    if (!user) { navigate('/auth'); return; }
+    update((d) => ({
+      ...d,
+      reports: [{ id: uid(), userId: user.id, target: `chapter:${comic.slug}/${chapter.number}`, reason: 'Chapter reported from reader', status: 'open' as const, createdAt: new Date().toISOString() }, ...d.reports],
+    }));
+    setReported(true);
+  };
+
+  const pageEl = (url: string, key: string) => (
+    <div key={key} style={{ marginBottom: prefs.mode === 'vertical' ? prefs.pageSpacing : 0 }}>
+      <PageArt url={url}
+        className={`${prefs.fit === 'width' ? 'w-full' : 'h-[calc(100vh-140px)] w-auto mx-auto'} block select-none`} />
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col" style={{ background: bg }}>
+      {/* Toolbar */}
+      <AnimatePresence>
+        {toolbar && (
+          <motion.header initial={{ y: -56 }} animate={{ y: 0 }} exit={{ y: -56 }}
+            className="backdrop-blur-xl bg-black/55 border-b border-aw-purple/20 z-20">
+            <div className="max-w-5xl mx-auto px-3 h-14 flex items-center gap-2">
+              <Link to={`/comic/${comic.slug}`} className="p-2 hover:text-aw-purple transition" aria-label={t('backToComic')}>
+                <Home size={19} />
+              </Link>
+              <div className="flex-1 min-w-0 leading-tight">
+                <div className="font-black truncate text-sm md:text-base">{title}</div>
+                <div className="text-[11px] text-aw-muted">
+                  {t('chapter')} {chapter.number}{chapter.title ? ` — ${chapter.title}` : ''} · {page + 1}/{totalPages}
+                </div>
+              </div>
+              <select value={chapter.id} aria-label={t('chapters')}
+                onChange={(e) => navigate(`/read/${comic.slug}/${e.target.value}`)}
+                className="field !w-auto !py-1.5 !text-sm hidden sm:block">
+                {chapters.map((c) => <option key={c.id} value={c.id}>{t('chapter')} {c.number}</option>)}
+              </select>
+              <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="p-2 hover:text-aw-purple" aria-label={t('zoomOut')}><ZoomOut size={18} /></button>
+              <button onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2)))} className="p-2 hover:text-aw-purple" aria-label={t('zoomIn')}><ZoomIn size={18} /></button>
+              <button onClick={() => {
+                if (document.fullscreenElement) void document.exitFullscreen();
+                else void document.documentElement.requestFullscreen().catch(() => {});
+              }} className="p-2 hover:text-aw-purple" aria-label={t('fullscreen')}><Maximize size={18} /></button>
+              <button onClick={() => setSettingsOpen((v) => !v)} className="p-2 hover:text-aw-purple" aria-label={t('readerSettings')}><Settings2 size={18} /></button>
+            </div>
+            {prefs.showProgress && (
+              <div className="h-1 bg-aw-surface">
+                <div className="h-full grad-btn transition-all" style={{ width: `${percent}%` }} />
+              </div>
+            )}
+          </motion.header>
+        )}
+      </AnimatePresence>
+
+      {/* Settings panel */}
+      <AnimatePresence>
+        {settingsOpen && (
+          <motion.aside initial={{ x: 320, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 320, opacity: 0 }}
+            className="absolute top-16 end-3 z-30 w-72 glass rounded-3xl p-5 shadow-card space-y-4 text-sm">
+            <div className="flex items-center justify-between">
+              <b>{t('readerSettings')}</b>
+              <button onClick={() => setSettingsOpen(false)} aria-label="Close"><X size={17} /></button>
+            </div>
+            <div>
+              <div className="text-aw-muted font-bold mb-1.5">{t('readerDefaults')}</div>
+              <div className="flex gap-1.5">
+                <button className={`chip ${prefs.mode === 'vertical' ? 'active' : ''}`} onClick={() => setPrefs({ mode: 'vertical' })}>{t('vertical')}</button>
+                <button className={`chip ${prefs.mode === 'page' ? 'active' : ''}`} onClick={() => setPrefs({ mode: 'page' })}>{t('pageMode')}</button>
+              </div>
+            </div>
+            <div>
+              <div className="text-aw-muted font-bold mb-1.5">{t('direction')}</div>
+              <div className="flex gap-1.5">
+                <button className={`chip ${prefs.direction === 'rtl' ? 'active' : ''}`} onClick={() => setPrefs({ direction: 'rtl' })}>RTL</button>
+                <button className={`chip ${prefs.direction === 'ltr' ? 'active' : ''}`} onClick={() => setPrefs({ direction: 'ltr' })}>LTR</button>
+              </div>
+            </div>
+            <div>
+              <div className="text-aw-muted font-bold mb-1.5">{t('background')}</div>
+              <div className="flex gap-1.5">
+                {(['dark', 'black', 'purple'] as const).map((b) => (
+                  <button key={b} className={`chip ${prefs.background === b ? 'active' : ''}`} onClick={() => setPrefs({ background: b })}>{b}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-aw-muted font-bold mb-1.5">Fit</div>
+              <div className="flex gap-1.5">
+                <button className={`chip ${prefs.fit === 'width' ? 'active' : ''}`} onClick={() => setPrefs({ fit: 'width' })}>{t('fitWidth')}</button>
+                <button className={`chip ${prefs.fit === 'height' ? 'active' : ''}`} onClick={() => setPrefs({ fit: 'height' })}>{t('fitHeight')}</button>
+              </div>
+            </div>
+            <label className="block">
+              <span className="text-aw-muted font-bold">{t('pageSpacing')}: {prefs.pageSpacing}px</span>
+              <input type="range" min={0} max={40} value={prefs.pageSpacing}
+                onChange={(e) => setPrefs({ pageSpacing: Number(e.target.value) })} className="w-full accent-purple-500 mt-1" />
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={prefs.autoNext} onChange={(e) => setPrefs({ autoNext: e.target.checked })} className="accent-purple-500" />
+              {t('autoNext')}
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={prefs.showProgress} onChange={(e) => setPrefs({ showProgress: e.target.checked })} className="accent-purple-500" />
+              {t('showProgress')}
+            </label>
+            <button onClick={() => setZoom(1)} className="chip">Zoom {Math.round(zoom * 100)}%</button>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* Reading area */}
+      {prefs.mode === 'vertical' ? (
+        <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto"
+          onClick={() => setToolbar((v) => !v)}>
+          <div className="mx-auto py-4 px-2" style={{ maxWidth: 860 * zoom }}>
+            {chapter.pages.map((p) => pageEl(p.url, p.id))}
+            <ChapterEnd comicSlug={comic.slug} prev={prev} next={next} onComplete={markCompleted} />
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 relative overflow-hidden flex items-center justify-center"
+          onTouchStart={(e) => { (e.currentTarget as any)._tx = e.touches[0].clientX; }}
+          onTouchEnd={(e) => {
+            const start = (e.currentTarget as any)._tx as number | undefined;
+            if (start === undefined) return;
+            const dx = e.changedTouches[0].clientX - start;
+            if (Math.abs(dx) < 45) return;
+            const forwardSwipe = prefs.direction === 'rtl' ? dx > 0 : dx < 0;
+            stepPage(forwardSwipe ? 1 : -1);
+          }}>
+          <AnimatePresence mode="wait">
+            <motion.div key={page} initial={{ opacity: 0, x: prefs.direction === 'rtl' ? -40 : 40 }}
+              animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
+              style={{ width: `min(${860 * zoom}px, 96vw)` }} className="max-h-full overflow-y-auto no-scrollbar">
+              {chapter.pages[page] && pageEl(chapter.pages[page].url, chapter.pages[page].id)}
+            </motion.div>
+          </AnimatePresence>
+          <button aria-label={t('prevChapter')} onClick={() => stepPage(-1)}
+            className="absolute start-2 top-1/2 -translate-y-1/2 glass rounded-full p-3 hover:border-aw-purple/60 transition">
+            <ChevronRight size={20} />
+          </button>
+          <button aria-label={t('nextChapter')} onClick={() => stepPage(1)}
+            className="absolute end-2 top-1/2 -translate-y-1/2 glass rounded-full p-3 hover:border-aw-purple/60 transition">
+            <ChevronLeft size={20} />
+          </button>
+          <button className="absolute inset-x-0 top-0 h-16" aria-label="Toggle toolbar"
+            onClick={() => setToolbar((v) => !v)} />
+        </div>
+      )}
+
+      {/* Bottom bar */}
+      <AnimatePresence>
+        {toolbar && (
+          <motion.footer initial={{ y: 64 }} animate={{ y: 0 }} exit={{ y: 64 }}
+            className="backdrop-blur-xl bg-black/55 border-t border-aw-purple/20 z-20">
+            <div className="max-w-5xl mx-auto px-3 py-3 flex items-center gap-2">
+              {prev ? (
+                <Link to={`/read/${comic.slug}/${prev.id}`} className="glass font-bold px-4 py-2.5 rounded-full flex items-center gap-1.5 text-sm">
+                  <ArrowRight size={15} />{t('prevChapter')}
+                </Link>
+              ) : <span className="w-28" />}
+              <div className="flex-1 text-center text-sm font-bold text-aw-muted">{percent}%</div>
+              <button onClick={markCompleted} className="glass font-bold px-3.5 py-2.5 rounded-full text-sm flex items-center gap-1.5">
+                <Check size={15} className="text-emerald-300" /><span className="hidden sm:inline">{t('markCompleted')}</span>
+              </button>
+              <button onClick={report} className="glass font-bold px-3.5 py-2.5 rounded-full text-sm flex items-center gap-1.5 text-aw-muted">
+                <Flag size={14} /><span className="hidden sm:inline">{reported ? t('reportSent') : t('report')}</span>
+              </button>
+              {next ? (
+                <Link to={`/read/${comic.slug}/${next.id}`} className="grad-btn text-white font-black px-4 py-2.5 rounded-full flex items-center gap-1.5 text-sm shadow-glow">
+                  {t('nextChapter')}<ArrowLeft size={15} />
+                </Link>
+              ) : (
+                <Link to={`/comic/${comic.slug}`} className="grad-btn text-white font-black px-4 py-2.5 rounded-full text-sm shadow-glow">
+                  {t('backToComic')}
+                </Link>
+              )}
+            </div>
+          </motion.footer>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ChapterEnd({ comicSlug, prev, next, onComplete }: {
+  comicSlug: string;
+  prev?: { id: string; number: number };
+  next?: { id: string; number: number };
+  onComplete: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="text-center py-12" onClick={(e) => e.stopPropagation()}>
+      <div className="text-4xl font-black grad-text">AW</div>
+      <div className="flex flex-wrap justify-center gap-3 mt-6">
+        {prev && (
+          <Link to={`/read/${comicSlug}/${prev.id}`} className="glass font-bold px-5 py-3 rounded-full">{t('prevChapter')}</Link>
+        )}
+        <button onClick={onComplete} className="glass font-bold px-5 py-3 rounded-full flex items-center gap-1.5">
+          <Check size={16} className="text-emerald-300" />{t('markCompleted')}
+        </button>
+        {next ? (
+          <Link to={`/read/${comicSlug}/${next.id}`} className="grad-btn text-white font-black px-6 py-3 rounded-full shadow-glow">{t('nextChapter')}</Link>
+        ) : (
+          <Link to={`/comic/${comicSlug}`} className="grad-btn text-white font-black px-6 py-3 rounded-full shadow-glow">{t('backToComic')}</Link>
+        )}
+      </div>
+    </div>
+  );
+}
