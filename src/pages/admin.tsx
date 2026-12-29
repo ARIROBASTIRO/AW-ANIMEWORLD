@@ -251,8 +251,29 @@ export function AdminPage() {
               </select>
               <input type="number" value={editing.year} onChange={(e) => setEditing({ ...editing, year: Number(e.target.value) })}
                 placeholder={t('year')} className="field" />
-              <input value={editing.coverUrl} onChange={(e) => setEditing({ ...editing, coverUrl: e.target.value })}
-                placeholder={t('coverUrl')} className="field" dir="ltr" />
+              <div className="flex gap-3 items-start">
+                <label className="relative shrink-0 w-24 aspect-[3/4] rounded-2xl border-2 border-dashed border-aw-purple/40 hover:border-aw-purple/80 cursor-pointer overflow-hidden grid place-items-center text-center">
+                  {editing.coverUrl
+                    ? <img src={editing.coverUrl} alt="cover" className="absolute inset-0 w-full h-full object-cover" />
+                    : <span className="text-xs text-aw-muted font-bold px-2">آپلود کاور<br />Upload cover</span>}
+                  <input type="file" accept="image/*" hidden onChange={(e) => {
+                    const f = e.target.files?.[0]; if (!f) return;
+                    const r = new FileReader();
+                    r.onload = () => setEditing((prev) => prev ? { ...prev, coverUrl: String(r.result) } : prev);
+                    r.readAsDataURL(f); e.target.value = '';
+                  }} />
+                </label>
+                <div className="flex-1 space-y-2">
+                  <input value={editing.coverUrl.startsWith('data:') ? '' : editing.coverUrl}
+                    onChange={(e) => setEditing({ ...editing, coverUrl: e.target.value })}
+                    placeholder={t('coverUrl')} className="field" dir="ltr" />
+                  {editing.coverUrl && (
+                    <button type="button" className="chip" onClick={() => setEditing({ ...editing, coverUrl: '' })}>
+                      حذف کاور / Remove cover
+                    </button>
+                  )}
+                </div>
+              </div>
               <textarea value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })}
                 placeholder={`${t('description')} (EN)`} rows={3} className="field resize-none md:col-span-2" />
               <textarea value={editing.descriptionFa} onChange={(e) => setEditing({ ...editing, descriptionFa: e.target.value })}
