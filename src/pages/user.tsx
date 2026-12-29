@@ -4,7 +4,7 @@ import { Bell, BookOpen, CheckCheck, Crown, Globe, Lock, Plus, Trash2 } from 'lu
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { GENRES, GENRE_FA, uid, type LibraryStatus, type Role } from '../lib/types';
-import { AW_LOGO, Avatar, ComicCard, Cover, EmptyState, Logo } from '../components/ui';
+import { FancySelect, AW_LOGO, Avatar, ComicCard, Cover, EmptyState, Logo } from '../components/ui';
 import { CommentThread } from './ComicDetail';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -135,12 +135,8 @@ function AddToList({ listId }: { listId: string }) {
       }));
       setComicId('');
     }}>
-      <select value={comicId} onChange={(e) => setComicId(e.target.value)} className="field flex-1">
-        <option value="">{t('comics')}…</option>
-        {db.comics.filter((c) => c.published).map((c) => (
-          <option key={c.id} value={c.id}>{c.title}</option>
-        ))}
-      </select>
+      <FancySelect className="flex-1" value={comicId} onChange={setComicId} ariaLabel={t('comics')}
+        options={[{ value: '', label: `${t('comics')}…` }, ...db.comics.filter((c) => c.published).map((c) => ({ value: c.id, label: c.title }))]} />
       <button className="chip !px-4"><Plus size={14} />{t('create')}</button>
     </form>
   );
