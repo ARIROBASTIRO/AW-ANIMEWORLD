@@ -64,6 +64,7 @@ export function AdminPage() {
   const [chNumber, setChNumber] = useState(1);
   const [chTitle, setChTitle] = useState('');
   const [chUnit, setChUnit] = useState<'چپتر' | 'فصل'>('چپتر');
+  const [unitOpen, setUnitOpen] = useState(false);
   const [chPublished, setChPublished] = useState(true);
   const [pages, setPages] = useState<{ id: string; url: string; name: string }[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -352,10 +353,22 @@ export function AdminPage() {
                 <option value="">{t('comics')}…</option>
                 {sortedComics.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
-              <select value={chUnit} onChange={(e) => setChUnit(e.target.value as 'چپتر' | 'فصل')} className="field" aria-label="چپتر یا فصل">
-                <option value="چپتر">چپتر</option>
-                <option value="فصل">فصل</option>
-              </select>
+              <div className="relative">
+                <button type="button" onClick={() => setUnitOpen((v) => !v)}
+                  className="field w-full flex items-center justify-between cursor-pointer" aria-haspopup="listbox" aria-expanded={unitOpen}>
+                  <span>{chUnit}</span>
+                  <span className={`transition-transform duration-300 ${unitOpen ? 'rotate-180' : ''}`}>▾</span>
+                </button>
+                <div className={`absolute z-30 top-full mt-2 inset-x-0 glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 ${unitOpen ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
+                  {(['چپتر', 'فصل'] as const).map((u) => (
+                    <button key={u} type="button" role="option" aria-selected={chUnit === u}
+                      onClick={() => { setChUnit(u); setUnitOpen(false); }}
+                      className={`w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${chUnit === u ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <input type="number" min={0} step="0.5" value={chNumber}
                 onChange={(e) => setChNumber(Number(e.target.value))}
                 placeholder={t('chapterNumber')} className="field" required />
