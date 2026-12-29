@@ -56,12 +56,14 @@ select.field option { background: #181329; }
   border-radius: 999px; box-sizing: border-box; min-height: 2rem; line-height: 1;
   padding: .45rem .9rem; font-size: .78rem; font-family: inherit;
   border: 1px solid rgba(168,85,247,.35); outline: none; appearance: none;
-  background: rgba(24,19,41,.7); color: #d9d2ea; transition: all .18s; cursor: pointer; white-space: nowrap;
+  background: rgba(24,19,41,.7); background-clip: padding-box; overflow: hidden;
+  transform: translateZ(0); backface-visibility: hidden;
+  color: #d9d2ea; transition: all .18s; cursor: pointer; white-space: nowrap;
 }
 .chip:hover { border-color: rgba(168,85,247,.7); color: #fff; }
 .chip:focus-visible { border-color: #a855f7; box-shadow: 0 0 0 2px rgba(168,85,247,.45); }
 .chip.active {
-  background: linear-gradient(92deg,#8b5cf6,#ec4899); color: #fff;
+  background: linear-gradient(92deg,#8b5cf6,#ec4899); background-clip: padding-box; color: #fff;
   border: 1px solid rgba(236,72,153,.85);
 }
 .card-hover { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
