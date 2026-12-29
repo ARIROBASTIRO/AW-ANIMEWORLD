@@ -7,7 +7,7 @@ import {
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { fmtNum, uid, type LibraryStatus } from '../lib/types';
-import { Avatar, ComicCard, Cover, EmptyState, GenreChips, StatusBadge } from '../components/ui';
+import { FancySelect, Avatar, ComicCard, Cover, EmptyState, GenreChips, StatusBadge } from '../components/ui';
 
 export function CommentThread({ comicId }: { comicId: string | null }) {
   const { t } = useI18n();
@@ -233,16 +233,9 @@ export default function ComicDetail() {
             )}
             {user ? (
               <>
-                <select value={inLib ? inLib.status : ''} aria-label={t('addLibrary')}
-                  onChange={(e) => { if (e.target.value) toggleLibrary(comic.id, e.target.value as LibraryStatus); }}
-                  className="field !w-auto !rounded-full font-bold">
-                  <option value="">{t('addLibrary')}</option>
-                  <option value="reading">{t('reading')}</option>
-                  <option value="planned">{t('planned')}</option>
-                  <option value="paused">{t('paused')}</option>
-                  <option value="completed">{t('completed')}</option>
-                  <option value="favorite">{t('favorite')}</option>
-                </select>
+                <FancySelect className="w-auto min-w-[10rem] font-bold" value={inLib ? inLib.status : ''} ariaLabel={t('addLibrary')}
+                  onChange={(v) => { if (v) toggleLibrary(comic.id, v as LibraryStatus); }}
+                  options={[{ value: '', label: t('addLibrary') }, { value: 'reading', label: t('reading') }, { value: 'planned', label: t('planned') }, { value: 'paused', label: t('paused') }, { value: 'completed', label: t('completed') }, { value: 'favorite', label: t('favorite') }]} />
                 {inLib && (
                   <button onClick={() => toggleLibrary(comic.id, inLib.status)}
                     className="glass font-bold px-4 py-3 rounded-full text-aw-pink flex items-center gap-1.5">
