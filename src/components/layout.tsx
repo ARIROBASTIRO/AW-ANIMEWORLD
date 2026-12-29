@@ -14,7 +14,6 @@ const NAV = [
   { to: '/explore', key: 'explore', icon: Compass },
   { to: '/manhwa', key: 'manhwa', icon: BookOpen },
   { to: '/manga', key: 'manga', icon: BookOpen },
-  { to: '/manhua', key: 'manhua', icon: BookOpen },
   { to: '/latest', key: 'latest', icon: Sparkles },
   { to: '/genres', key: 'genres', icon: Flame },
   { to: '/community', key: 'community', icon: UserIcon },
