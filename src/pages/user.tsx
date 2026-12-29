@@ -482,7 +482,7 @@ export function CommunityPage() {
     <div className="pt-8 grid lg:grid-cols-[1fr_340px] gap-8">
       <div>
         <div className="flex items-center gap-4">
-          <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-16 h-16 rounded-2xl object-cover shadow-glow border border-aw-purple/40" />
+          <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-16 h-16 rounded-2xl object-contain bg-black shadow-glow border border-aw-purple/40" />
           <div>
             <h1 className="text-3xl md:text-4xl font-black">{t('community')} <span className="grad-text">AW</span></h1>
             <p className="text-aw-muted text-sm mt-1">{t('aboutText')}</p>
@@ -531,7 +531,7 @@ export function AuthPage() {
   return (
     <div className="pt-12 max-w-md mx-auto">
       <div className="text-center mb-7">
-        <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-32 h-32 rounded-[1.8rem] object-cover mx-auto shadow-glow border border-aw-purple/40 floaty" />
+        <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-32 h-32 rounded-[1.8rem] object-contain bg-black mx-auto shadow-glow border border-aw-purple/40" />
         <h1 className="text-2xl font-black mt-5">{mode === 'login' ? t('welcomeBack') : t('joinAw')}</h1>
         <p className="text-aw-muted text-sm mt-1">{t('slogan')}</p>
       </div>
