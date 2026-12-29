@@ -523,7 +523,8 @@ export function AuthPage() {
       ? await login(email.trim(), password)
       : await register(username.trim(), displayName.trim(), email.trim(), password);
     setBusy(false);
-    if (err) setError(err);
+    if (err === 'CONFIRM_EMAIL') { setInfo(t('confirmEmailSent')); setMode('login'); setPassword(''); }
+    else if (err) setError(err);
     else navigate('/');
   };
 
