@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/layout';
 import { EmptyState } from './components/ui';
 import { useI18n } from './lib/i18n';
@@ -34,7 +34,7 @@ export default function App() {
         <Route path="/explore" element={<Explore />} />
         <Route path="/manhwa" element={<Explore fixedType="manhwa" />} />
         <Route path="/manga" element={<Explore fixedType="manga" />} />
-        <Route path="/manhua" element={<Explore fixedType="manhua" />} />
+        <Route path="/manhua" element={<Navigate to="/explore" replace />} />
         <Route path="/latest" element={<Explore preset="latest" />} />
         <Route path="/trending" element={<Explore preset="trending" />} />
         <Route path="/genres" element={<GenresPage />} />
