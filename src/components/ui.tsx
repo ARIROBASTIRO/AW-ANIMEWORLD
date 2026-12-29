@@ -12,7 +12,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Anime World home">
       <img src={AW_LOGO} alt="ANIME WORLD official mascot"
-        className="w-11 h-11 rounded-xl object-cover shadow-glow border border-aw-purple/40" />
+        className="w-11 h-11 rounded-xl object-contain bg-black shadow-glow border border-aw-purple/40" />
       {!compact && (
         <span className="leading-none">
           <span className="block font-black tracking-wide text-[15px]">ANIME <span className="grad-text">WORLD</span></span>
@@ -146,7 +146,7 @@ export function SectionRow({ title, comics, href }: { title: string; comics: Com
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="glass rounded-3xl py-14 px-6 text-center">
-      <img src={AW_LOGO} alt="ANIME WORLD" className="w-24 h-24 rounded-3xl object-cover mx-auto mb-4 shadow-glow floaty" />
+      <img src={AW_LOGO} alt="ANIME WORLD" className="w-24 h-24 rounded-3xl object-contain bg-black mx-auto mb-4 shadow-glow" />
       <div className="font-bold text-lg">{title}</div>
       {hint && <p className="text-aw-muted text-sm mt-1">{hint}</p>}
     </div>
