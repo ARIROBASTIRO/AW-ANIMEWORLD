@@ -196,10 +196,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   ): Promise<string | null> => {
     if (!dbRef.current.registrationOpen) return 'Registration is currently closed.';
     if (!demo && supabase) {
-      const { error } = await supabase.auth.signUp({
-        email, password, options: { data: { username, display_name: displayName } },
+      const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: {
+          data: { username, display_name: displayName },
+          emailRedirectTo: `${window.location.origin}/auth`,
+        },
       });
-      return error ? error.message : null;
+      if (error) return error.message;
+      // No session yet = email confirmation is required before login.
+      return data.session ? null : 'CONFIRM_EMAIL';
     }
     if (dbRef.current.users.some((u) => u.username.toLowerCase() === username.toLowerCase()))
       return 'Username is already taken.';
