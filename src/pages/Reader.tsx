@@ -8,7 +8,7 @@ import {
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { uid } from '../lib/types';
-import { PageArt } from '../components/ui';
+import { FancySelect, PageArt } from '../components/ui';
 
 export default function Reader() {
   const { comicSlug, chapterId } = useParams();
@@ -130,11 +130,9 @@ export default function Reader() {
                   {t('chapter')} {chapter.number}{chapter.title ? ` — ${chapter.title}` : ''} · {page + 1}/{totalPages}
                 </div>
               </div>
-              <select value={chapter.id} aria-label={t('chapters')}
-                onChange={(e) => navigate(`/read/${comic.slug}/${e.target.value}`)}
-                className="field !w-auto !py-1.5 !text-sm hidden sm:block">
-                {chapters.map((c) => <option key={c.id} value={c.id}>{t('chapter')} {c.number}</option>)}
-              </select>
+              <FancySelect className="w-auto min-w-[8rem] hidden sm:block" value={chapter.id} ariaLabel={t('chapters')}
+                onChange={(v) => navigate(`/read/${comic.slug}/${v}`)}
+                options={chapters.map((c) => ({ value: c.id, label: `${t('chapter')} ${c.number}` }))} />
               <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="p-2 hover:text-aw-purple" aria-label={t('zoomOut')}><ZoomOut size={18} /></button>
               <button onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2)))} className="p-2 hover:text-aw-purple" aria-label={t('zoomIn')}><ZoomIn size={18} /></button>
               <button onClick={() => {
