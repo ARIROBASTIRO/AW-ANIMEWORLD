@@ -34,8 +34,13 @@ function Hero({ comics }: { comics: Comic[] }) {
           initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
           transition={{ duration: 0.7 }}>
           {comic.bannerUrl
-            ? <img src={comic.bannerUrl} alt="" className="w-full h-full object-cover" />
-            : <Cover comic={comic} className="w-full h-full" />}
+            ? <img src={comic.bannerUrl} alt="" className="w-full h-full object-cover object-top" />
+            : comic.coverUrl ? (
+              <>
+                <img src={comic.coverUrl} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60" />
+                <img src={comic.coverUrl} alt={comic.title} className="absolute inset-y-0 end-0 h-full w-auto max-w-[55%] object-contain object-top" />
+              </>
+            ) : <Cover comic={comic} className="w-full h-full" />}
           <div className="absolute inset-0 bg-gradient-to-t from-aw-bg via-aw-bg/55 to-transparent" />
           <div className="absolute inset-0" style={{ background: dir === 'rtl'
             ? 'linear-gradient(to left, rgba(8,7,16,.88), transparent 65%)'
