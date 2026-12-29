@@ -1,0 +1,207 @@
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Bookmark, Eye, Star } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
+import { useStore } from '../lib/store';
+import { fmtNum, GENRE_FA, type Comic, type User } from '../lib/types';
+import { AW_LOGO } from '../assets/awLogo';
+
+export { AW_LOGO };
+
+export function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Anime World home">
+      <img src={AW_LOGO} alt="ANIME WORLD official mascot"
+        className="w-11 h-11 rounded-xl object-cover shadow-glow border border-aw-purple/40" />
+      {!compact && (
+        <span className="leading-none">
+          <span className="block font-black tracking-wide text-[15px]">ANIME <span className="grad-text">WORLD</span></span>
+          <span className="block text-[9px] tracking-[.22em] text-aw-muted mt-0.5">ENTER YOUR NEXT WORLD</span>
+        </span>
+      )}
+    </Link>
+  );
+}
+
+/** Generated gradient cover art (demo catalog / comics without an uploaded cover). */
+export function Cover({ comic, className = '' }: { comic: Comic; className?: string }) {
+  const { lang } = useI18n();
+  if (comic.coverUrl)
+    return <img src={comic.coverUrl} alt={comic.title} loading="lazy" className={`object-cover ${className}`} />;
+  const h = comic.hue;
+  const title = lang === 'fa' ? comic.titleFa : comic.title;
+  return (
+    <div
+      className={`relative overflow-hidden ${className}`}
+      style={{ background: `linear-gradient(160deg, hsl(${h} 85% 32%), hsl(${(h + 60) % 360} 80% 18%) 55%, #100d1d)` }}
+      role="img" aria-label={comic.title}
+    >
+      <svg className="absolute inset-0 w-full h-full opacity-60" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice">
+        <circle cx={150 + (h % 40)} cy="60" r="46" fill={`hsl(${h} 95% 70%)`} opacity=".35" />
+        <circle cx="36" cy="96" r="4" fill="#fff" opacity=".9" />
+        <circle cx="168" cy="150" r="3" fill="#fff" opacity=".7" />
+        <circle cx="70" cy="40" r="2.5" fill="#22d3ee" />
+        <path d={`M0 300 L70 ${150 + (h % 60)} L120 230 L170 ${120 + (h % 50)} L200 190 L200 300 Z`} fill="#080710" opacity=".55" />
+        <path d="M0 300 L50 210 L110 262 L160 196 L200 244 L200 300 Z" fill="#080710" opacity=".8" />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/85 via-black/35 to-transparent">
+        <div className="text-[10px] font-bold tracking-[.2em] text-aw-cyan uppercase">{comic.type}</div>
+        <div className="font-extrabold leading-snug text-[15px] drop-shadow">{title}</div>
+        <div className="text-[11px] text-white/70 mt-0.5">{comic.author}</div>
+      </div>
+    </div>
+  );
+}
+
+export function StatusBadge({ status }: { status: Comic['status'] }) {
+  const { t } = useI18n();
+  const color = status === 'ongoing' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+    : status === 'completed' ? 'bg-sky-500/20 text-sky-300 border-sky-400/40'
+    : 'bg-amber-500/20 text-amber-300 border-amber-400/40';
+  return <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${color}`}>{t(status)}</span>;
+}
+
+export function Avatar({ user, size = 36 }: { user: Pick<User, 'displayName' | 'avatarHue'>; size?: number }) {
+  return (
+    <span
+      className="grid place-items-center rounded-full font-black text-white shrink-0 border border-white/20"
+      style={{
+        width: size, height: size, fontSize: size * 0.42,
+        background: `linear-gradient(140deg, hsl(${user.avatarHue} 85% 55%), hsl(${(user.avatarHue + 70) % 360} 85% 40%))`,
+      }}
+      aria-hidden
+    >
+      {user.displayName.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+export function ComicCard({ comic, compact = false }: { comic: Comic; compact?: boolean }) {
+  const { lang, t } = useI18n();
+  const { user, db, toggleLibrary, latestChapter } = useStore();
+  const inLib = user && db.library.some((e) => e.userId === user.id && e.comicId === comic.id);
+  const latest = latestChapter(comic.id);
+  const title = lang === 'fa' ? comic.titleFa : comic.title;
+  return (
+    <motion.div whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="relative group">
+      <Link to={`/comic/${comic.slug}`} className="block">
+        <div className="relative rounded-2xl overflow-hidden shadow-card card-hover">
+          <Cover comic={comic} className="w-full aspect-[2/3]" />
+          <span className="absolute top-2 start-2"><StatusBadge status={comic.status} /></span>
+          {comic.rating > 0 && (
+            <span className="absolute top-2 end-2 flex items-center gap-1 text-[11px] font-bold bg-black/60 backdrop-blur px-2 py-0.5 rounded-full">
+              <Star size={11} className="text-amber-300 fill-amber-300" />{comic.rating.toFixed(1)}
+            </span>
+          )}
+        </div>
+        {!compact && (
+          <div className="pt-2.5 px-0.5">
+            <div className="font-bold text-sm leading-snug line-clamp-1 group-hover:text-aw-purple transition">{title}</div>
+            <div className="flex items-center gap-2 text-[11px] text-aw-muted mt-1">
+              <span className="uppercase font-semibold">{comic.type}</span>
+              {latest && <span>{t('chapter')} {latest.number}</span>}
+              <span className="flex items-center gap-0.5"><Eye size={11} />{fmtNum(comic.views)}</span>
+            </div>
+            <div className="text-[11px] text-aw-muted/80 line-clamp-1 mt-0.5">
+              {comic.genres.map((g) => (lang === 'fa' ? GENRE_FA[g] || g : g)).join(' · ')}
+            </div>
+          </div>
+        )}
+      </Link>
+      {user && (
+        <button
+          onClick={() => toggleLibrary(comic.id)}
+          aria-label={t(inLib ? 'inLibrary' : 'addLibrary')}
+          className={`absolute bottom-[4.6rem] end-2 p-2 rounded-full backdrop-blur border transition ${
+            inLib ? 'grad-btn text-white border-transparent' : 'bg-black/55 text-white/85 border-white/20 opacity-0 group-hover:opacity-100'
+          } ${compact ? 'bottom-2' : ''}`}
+        >
+          <Bookmark size={14} className={inLib ? 'fill-white' : ''} />
+        </button>
+      )}
+    </motion.div>
+  );
+}
+
+export function SectionRow({ title, comics, href }: { title: string; comics: Comic[]; href?: string }) {
+  const { t } = useI18n();
+  if (!comics.length) return null;
+  return (
+    <section className="mt-10">
+      <div className="flex items-end justify-between mb-4">
+        <h2 className="text-xl md:text-2xl font-black flex items-center gap-2">
+          <span className="w-1.5 h-6 rounded-full grad-btn inline-block" />{title}
+        </h2>
+        {href && <Link to={href} className="text-sm text-aw-purple hover:text-aw-pink transition font-semibold">{t('explore')} ←</Link>}
+      </div>
+      <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x">
+        {comics.map((c) => (
+          <div key={c.id} className="w-[150px] md:w-[172px] shrink-0 snap-start"><ComicCard comic={c} /></div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <div className="glass rounded-3xl py-14 px-6 text-center">
+      <img src={AW_LOGO} alt="ANIME WORLD" className="w-24 h-24 rounded-3xl object-cover mx-auto mb-4 shadow-glow floaty" />
+      <div className="font-bold text-lg">{title}</div>
+      {hint && <p className="text-aw-muted text-sm mt-1">{hint}</p>}
+    </div>
+  );
+}
+
+export function GenreChips({ genres }: { genres: string[] }) {
+  const { lang } = useI18n();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {genres.map((g) => (
+        <Link key={g} to={`/explore?genre=${encodeURIComponent(g)}`} className="chip">
+          {lang === 'fa' ? GENRE_FA[g] || g : g}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Generated demo chapter page (SVG panel art) for awpage:// URLs. */
+export function PageArt({ url, className = '' }: { url: string; className?: string }) {
+  const m = url.match(/^awpage:\/\/(\d+)\/(\d+)\/(\d+)\/(\d+)$/);
+  if (!m) return <img src={url} alt="" loading="lazy" className={className} />;
+  const [, hueS, chS, pageS] = m;
+  const hue = Number(hueS); const ch = Number(chS); const page = Number(pageS);
+  const seed = hue + ch * 37 + page * 91;
+  const cx = 120 + (seed % 560); const cy = 140 + (seed % 260);
+  return (
+    <svg viewBox="0 0 800 1100" className={className} role="img" aria-label={`Chapter ${ch} page ${page}`}>
+      <defs>
+        <linearGradient id={`pg${seed}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={`hsl(${hue} 70% 26%)`} />
+          <stop offset=".55" stopColor={`hsl(${(hue + 50) % 360} 65% 16%)`} />
+          <stop offset="1" stopColor="#0b0817" />
+        </linearGradient>
+      </defs>
+      <rect width="800" height="1100" fill={`url(#pg${seed})`} />
+      <circle cx={cx} cy={cy} r={90 + (seed % 70)} fill={`hsl(${hue} 95% 72%)`} opacity=".5" />
+      {Array.from({ length: 26 }, (_, i) => (
+        <circle key={i} cx={(seed * (i + 3) * 53) % 800} cy={(seed * (i + 5) * 97) % 620} r={1.6 + (i % 3)} fill="#fff" opacity={.35 + (i % 5) / 8} />
+      ))}
+      <path d={`M0 1100 L180 ${640 + (seed % 120)} L360 880 L540 ${580 + (seed % 140)} L800 860 L800 1100 Z`} fill="#080710" opacity=".75" />
+      <path d={`M0 1100 L240 820 L470 980 L640 780 L800 940 L800 1100 Z`} fill="#05040c" />
+      <ellipse cx={400 + ((seed % 160) - 80)} cy="905" rx="46" ry="120" fill="#000" opacity=".85" />
+      <circle cx={400 + ((seed % 160) - 80)} cy="762" r="34" fill="#000" opacity=".85" />
+      <rect x="46" y="46" width="708" height="150" rx="18" fill="#fff" opacity=".92" />
+      <text x="400" y="112" textAnchor="middle" fontFamily="Arial" fontWeight="800" fontSize="34" fill="#181329">
+        ANIME WORLD · DEMO PAGE
+      </text>
+      <text x="400" y="160" textAnchor="middle" fontFamily="Arial" fontSize="27" fill="#4b4365">
+        Chapter {ch} — Page {page}
+      </text>
+      <text x="400" y="1046" textAnchor="middle" fontFamily="Arial" fontSize="24" fill="#aaa2ba">
+        Upload real pages from the Admin panel
+      </text>
+    </svg>
+  );
+}
