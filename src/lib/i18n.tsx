@@ -54,6 +54,7 @@ const dict = {
   welcomeBack: ['خوش برگشتی', 'Welcome back'], joinAw: ['به انیمه ورلد بپیوند', 'Join Anime World'],
   demoAccounts: ['حساب‌های نمایشی (بدون رمز): مالک، ادمین و خواننده از تنظیمات قابل تعویض‌اند؛ یا حساب محلی بساز.', 'Demo accounts are passwordless; switch roles in Settings or create a local account.'],
   forgotPassword: ['رمز را فراموش کرده‌ای؟', 'Forgot password?'],
+  confirmEmailSent: ['ایمیل تأیید ارسال شد؛ روی لینک داخل ایمیل بزن، بعد با ایمیل و رمزت وارد شو.', 'Confirmation email sent; click the link in your email, then log in with your email and password.'],
   resetSent: ['ایمیل بازیابی ارسال شد (در حالت نمایشی شبیه‌سازی می‌شود).', 'Reset email sent (simulated in demo mode).'],
   maintenance: ['سایت در حال تعمیر است', 'Under maintenance'],
   stats: ['آمار', 'Statistics'], users: ['کاربران', 'Users'], comics: ['آثار', 'Comics'],
