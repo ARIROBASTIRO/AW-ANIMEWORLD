@@ -82,7 +82,6 @@ export default function Explore({ fixedType, preset }: {
               <option value="">{t('type')}: {t('all')}</option>
               <option value="manhwa">{t('manhwa')}</option>
               <option value="manga">{t('manga')}</option>
-              <option value="manhua">{t('manhua')}</option>
             </select>
           )}
           <select className="field !w-auto" value={status} onChange={(e) => setParam('status', e.target.value)} aria-label={t('status')}>
