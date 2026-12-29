@@ -63,6 +63,7 @@ export function AdminPage() {
   const [chapterComicId, setChapterComicId] = useState('');
   const [chNumber, setChNumber] = useState(1);
   const [chTitle, setChTitle] = useState('');
+  const [chUnit, setChUnit] = useState<'چپتر' | 'فصل'>('چپتر');
   const [chPublished, setChPublished] = useState(true);
   const [pages, setPages] = useState<{ id: string; url: string; name: string }[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -169,7 +170,8 @@ export function AdminPage() {
     const comic = db.comics.find((c) => c.id === chapterComicId) || sortedComics[0];
     if (!comic || !pages.length) return;
     const chapter: Chapter = {
-      id: uid(), comicId: comic.id, number: chNumber, title: chTitle,
+      id: uid(), comicId: comic.id, number: chNumber,
+      title: chTitle.trim() ? `${chUnit} ${chNumber} — ${chTitle.trim()}` : `${chUnit} ${chNumber}`,
       pages: pages.map((p) => ({ id: p.id, url: p.url })),
       published: chPublished, views: 0, createdAt: new Date().toISOString(),
     };
@@ -180,7 +182,7 @@ export function AdminPage() {
     }));
     if (!demo && supabase) {
       const { data, error } = await supabase.from('chapters')
-        .insert({ comic_id: comic.id, number: chNumber, title: chTitle, published: chPublished })
+        .insert({ comic_id: comic.id, number: chNumber, title: chapter.title, published: chPublished })
         .select('id').single();
       if (!error && data) {
         await supabase.from('chapter_pages').insert(
@@ -324,10 +326,14 @@ export function AdminPage() {
             <FileUp className="text-aw-purple" />{t('uploadChapter')}
           </h2>
           <form onSubmit={saveChapter} className="glass rounded-3xl p-6 mt-5 space-y-4">
-            <div className="grid md:grid-cols-3 gap-3">
+            <div className="grid md:grid-cols-4 gap-3">
               <select value={chapterComicId} onChange={(e) => setChapterComicId(e.target.value)} className="field" required>
                 <option value="">{t('comics')}…</option>
                 {sortedComics.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+              <select value={chUnit} onChange={(e) => setChUnit(e.target.value as 'چپتر' | 'فصل')} className="field" aria-label="چپتر یا فصل">
+                <option value="چپتر">چپتر</option>
+                <option value="فصل">فصل</option>
               </select>
               <input type="number" min={0} step="0.5" value={chNumber}
                 onChange={(e) => setChNumber(Number(e.target.value))}
