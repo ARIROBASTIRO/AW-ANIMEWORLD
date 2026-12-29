@@ -1,0 +1,530 @@
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowDown, ArrowUp, BarChart3, BookOpen, Crown, Eye, FileUp, Flag,
+  ImagePlus, Pencil, Plus, Shield, Trash2, Users, X,
+} from 'lucide-react';
+import { useI18n } from '../lib/i18n';
+import { useStore } from '../lib/store';
+import { supabase } from '../lib/supabase';
+import {
+  fmtNum, GENRES, GENRE_FA, slugify, uid,
+  type Chapter, type Comic, type ComicStatus, type ComicType, type Role,
+} from '../lib/types';
+import { Avatar, Cover, EmptyState, PageArt } from '../components/ui';
+
+function Gate({ ownerOnly = false, children }: { ownerOnly?: boolean; children: React.ReactNode }) {
+  const { user } = useStore();
+  const { t } = useI18n();
+  const allowed = ownerOnly
+    ? user?.role === 'owner'
+    : user && ['owner', 'admin', 'moderator'].includes(user.role);
+  if (!allowed) {
+    return (
+      <div className="pt-16 text-center">
+        <EmptyState title={t('accessDenied')} hint={t('accessDeniedHint')} />
+        {!user && <Link to="/auth" className="inline-block mt-6 grad-btn text-white font-black px-8 py-3 rounded-full">{t('login')}</Link>}
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+const emptyComic = (): Comic => ({
+  id: uid(), slug: '', title: '', titleFa: '', altTitles: [], description: '', descriptionFa: '',
+  type: 'manhwa', status: 'ongoing', author: '', artist: '', genres: [], tags: [],
+  year: new Date().getFullYear(), language: 'Korean', hue: Math.floor(Math.random() * 360),
+  coverUrl: '', bannerUrl: '', rating: 0, ratingCount: 0, views: 0,
+  featured: false, editorsPick: false, published: false,
+  createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+});
+
+async function syncComicToSupabase(comic: Comic, isNew: boolean) {
+  if (!supabase) return;
+  const row = {
+    id: isNew ? undefined : comic.id, slug: comic.slug, title: comic.title, title_fa: comic.titleFa,
+    description: comic.description, description_fa: comic.descriptionFa, type: comic.type,
+    status: comic.status, author: comic.author, artist: comic.artist, tags: comic.tags,
+    release_year: comic.year, language: comic.language, hue: comic.hue,
+    cover_url: comic.coverUrl || null, banner_url: comic.bannerUrl || null,
+    featured: comic.featured, editors_pick: comic.editorsPick, published: comic.published,
+  };
+  const { error } = isNew
+    ? await supabase.from('comics').insert(row)
+    : await supabase.from('comics').update(row).eq('id', comic.id);
+  if (error) console.error('Supabase comic sync failed', error.message);
+}
+
+export function AdminPage() {
+  const { t, lang } = useI18n();
+  const { db, user, update, notify, demo } = useStore();
+  const [editing, setEditing] = useState<Comic | null>(null);
+  const [chapterComicId, setChapterComicId] = useState('');
+  const [chNumber, setChNumber] = useState(1);
+  const [chTitle, setChTitle] = useState('');
+  const [chPublished, setChPublished] = useState(true);
+  const [pages, setPages] = useState<{ id: string; url: string; name: string }[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const [msg, setMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const sortedComics = useMemo(
+    () => [...db.comics].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)),
+    [db.comics],
+  );
+  const openReports = db.reports.filter((r) => r.status === 'open');
+
+  const saveComic = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    const comic: Comic = {
+      ...editing,
+      slug: editing.slug || slugify(editing.title),
+      titleFa: editing.titleFa || editing.title,
+      descriptionFa: editing.descriptionFa || editing.description,
+      updatedAt: new Date().toISOString(),
+    };
+    const isNew = !db.comics.some((c) => c.id === comic.id);
+    update((d) => ({
+      ...d,
+      comics: isNew ? [comic, ...d.comics] : d.comics.map((c) => (c.id === comic.id ? comic : c)),
+    }));
+    if (!demo) await syncComicToSupabase(comic, isNew);
+    setEditing(null);
+    setMsg(`✓ ${comic.title}`);
+  };
+
+  const deleteComic = (comic: Comic) => {
+    if (!confirm(`${t('delete')}: ${comic.title}?`)) return;
+    update((d) => ({
+      ...d,
+      comics: d.comics.filter((c) => c.id !== comic.id),
+      chapters: d.chapters.filter((c) => c.comicId !== comic.id),
+    }));
+    if (!demo && supabase) void supabase.from('comics').delete().eq('id', comic.id);
+  };
+
+  const addFiles = (files: FileList | File[]) => {
+    const imgs = [...files].filter((f) => f.type.startsWith('image/'));
+    // Natural numeric sort: 001, 002, ... 010
+    imgs.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    imgs.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => setPages((prev) => [...prev, {
+        id: uid(), url: String(reader.result), name: file.name,
+      }]);
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const movePage = (i: number, delta: number) => {
+    setPages((prev) => {
+      const next = [...prev];
+      const j = i + delta;
+      if (j < 0 || j >= next.length) return prev;
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  };
+
+  const saveChapter = async (e: FormEvent) => {
+    e.preventDefault();
+    const comic = db.comics.find((c) => c.id === chapterComicId) || sortedComics[0];
+    if (!comic || !pages.length) return;
+    const chapter: Chapter = {
+      id: uid(), comicId: comic.id, number: chNumber, title: chTitle,
+      pages: pages.map((p) => ({ id: p.id, url: p.url })),
+      published: chPublished, views: 0, createdAt: new Date().toISOString(),
+    };
+    update((d) => ({
+      ...d,
+      chapters: [...d.chapters, chapter],
+      comics: d.comics.map((c) => c.id === comic.id ? { ...c, updatedAt: new Date().toISOString() } : c),
+    }));
+    if (!demo && supabase) {
+      const { data, error } = await supabase.from('chapters')
+        .insert({ comic_id: comic.id, number: chNumber, title: chTitle, published: chPublished })
+        .select('id').single();
+      if (!error && data) {
+        await supabase.from('chapter_pages').insert(
+          chapter.pages.map((p, i) => ({ chapter_id: data.id, image_url: p.url, sort_order: i })),
+        );
+      } else if (error) console.error('Supabase chapter sync failed', error.message);
+    }
+    if (chPublished) {
+      db.follows.filter((f) => f.comicId === comic.id).forEach((f) => {
+        if (localStorage.getItem('aw-chapter-alerts') !== '0' || f.userId !== user?.id)
+          notify(f.userId, 'chapter', comic.title, `${t('chapter')} ${chNumber}`, `/read/${comic.slug}/${chapter.id}`);
+      });
+    }
+    setPages([]); setChTitle(''); setChNumber(chNumber + 1);
+    setMsg(`✓ ${comic.title} — ${t('chapter')} ${chNumber} (${chapter.pages.length} ${t('pages')})`);
+  };
+
+  return (
+    <Gate>
+      <div className="pt-8">
+        <h1 className="text-3xl md:text-4xl font-black flex items-center gap-3">
+          <Shield className="text-aw-purple" size={32} />{t('admin')} <span className="grad-text">AW</span>
+        </h1>
+        {msg && <p className="mt-4 text-emerald-300 font-bold">{msg}</p>}
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-7">
+          {[
+            [t('comics'), db.comics.length], [t('totalChapters'), db.chapters.length],
+            [t('users'), db.users.length], [t('reports'), openReports.length],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="glass rounded-3xl p-5 text-center">
+              <div className="text-3xl font-black grad-text">{value}</div>
+              <div className="text-xs text-aw-muted font-bold mt-1">{label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Comic management */}
+        <section className="mt-10">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-black">{t('comics')}</h2>
+            <button onClick={() => setEditing(emptyComic())}
+              className="grad-btn text-white font-bold px-5 py-2.5 rounded-full flex items-center gap-1.5 shadow-glow">
+              <Plus size={16} />{t('newComic')}
+            </button>
+          </div>
+
+          {editing && (
+            <form onSubmit={saveComic} className="glass rounded-3xl p-6 mt-5 grid md:grid-cols-2 gap-4">
+              <input required value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                placeholder={`${t('title')} (EN)`} className="field" />
+              <input value={editing.titleFa} onChange={(e) => setEditing({ ...editing, titleFa: e.target.value })}
+                placeholder={`${t('title')} (FA)`} className="field" />
+              <input value={editing.author} onChange={(e) => setEditing({ ...editing, author: e.target.value })}
+                placeholder={t('author')} className="field" />
+              <input value={editing.artist} onChange={(e) => setEditing({ ...editing, artist: e.target.value })}
+                placeholder={t('artist')} className="field" />
+              <select value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value as ComicType })} className="field">
+                <option value="manhwa">{t('manhwa')}</option>
+                <option value="manga">{t('manga')}</option>
+                <option value="manhua">{t('manhua')}</option>
+              </select>
+              <select value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value as ComicStatus })} className="field">
+                <option value="ongoing">{t('ongoing')}</option>
+                <option value="completed">{t('completed')}</option>
+                <option value="hiatus">{t('hiatus')}</option>
+              </select>
+              <input type="number" value={editing.year} onChange={(e) => setEditing({ ...editing, year: Number(e.target.value) })}
+                placeholder={t('year')} className="field" />
+              <input value={editing.coverUrl} onChange={(e) => setEditing({ ...editing, coverUrl: e.target.value })}
+                placeholder={t('coverUrl')} className="field" dir="ltr" />
+              <textarea value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+                placeholder={`${t('description')} (EN)`} rows={3} className="field resize-none md:col-span-2" />
+              <textarea value={editing.descriptionFa} onChange={(e) => setEditing({ ...editing, descriptionFa: e.target.value })}
+                placeholder={`${t('description')} (FA)`} rows={3} className="field resize-none md:col-span-2" />
+              <div className="md:col-span-2">
+                <div className="text-sm font-bold text-aw-muted mb-2">{t('genresLabel')}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {GENRES.map((g) => (
+                    <button type="button" key={g}
+                      onClick={() => setEditing({
+                        ...editing,
+                        genres: editing.genres.includes(g)
+                          ? editing.genres.filter((x) => x !== g) : [...editing.genres, g],
+                      })}
+                      className={`chip ${editing.genres.includes(g) ? 'active' : ''}`}>
+                      {lang === 'fa' ? GENRE_FA[g] : g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-5 md:col-span-2 text-sm font-semibold">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={editing.published} className="accent-purple-500"
+                    onChange={(e) => setEditing({ ...editing, published: e.target.checked })} />{t('published')}
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={editing.featured} className="accent-purple-500"
+                    onChange={(e) => setEditing({ ...editing, featured: e.target.checked })} />{t('featured')}
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={editing.editorsPick} className="accent-purple-500"
+                    onChange={(e) => setEditing({ ...editing, editorsPick: e.target.checked })} />{t('editorsPick')}
+                </label>
+              </div>
+              <div className="flex gap-2 md:col-span-2">
+                <button className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow">{t('save')}</button>
+                <button type="button" onClick={() => setEditing(null)} className="glass font-bold px-6 py-3 rounded-full">{t('cancel')}</button>
+              </div>
+            </form>
+          )}
+
+          <div className="space-y-2.5 mt-5">
+            {sortedComics.map((comic) => (
+              <div key={comic.id} className="glass rounded-2xl p-3 flex items-center gap-4">
+                <Cover comic={comic} className="w-11 h-16 rounded-lg shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <Link to={`/comic/${comic.slug}`} className="font-black hover:text-aw-purple transition truncate block">
+                    {lang === 'fa' ? comic.titleFa : comic.title}
+                  </Link>
+                  <div className="text-xs text-aw-muted uppercase">
+                    {comic.type} · {db.chapters.filter((c) => c.comicId === comic.id).length} {t('chapters')} ·{' '}
+                    {comic.published ? t('published') : t('draft')}
+                  </div>
+                </div>
+                <button onClick={() => update((d) => ({
+                  ...d,
+                  comics: d.comics.map((c) => c.id === comic.id ? { ...c, published: !c.published } : c),
+                }))} className="chip hidden sm:inline-flex">
+                  {comic.published ? t('draft') : t('publish')}
+                </button>
+                <button onClick={() => setEditing({ ...comic })} className="p-2 hover:text-aw-purple" aria-label={t('edit')}><Pencil size={17} /></button>
+                <button onClick={() => deleteComic(comic)} className="p-2 text-rose-300" aria-label={t('delete')}><Trash2 size={17} /></button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Chapter upload center */}
+        <section className="mt-12">
+          <h2 className="text-2xl font-black flex items-center gap-2">
+            <FileUp className="text-aw-purple" />{t('uploadChapter')}
+          </h2>
+          <form onSubmit={saveChapter} className="glass rounded-3xl p-6 mt-5 space-y-4">
+            <div className="grid md:grid-cols-3 gap-3">
+              <select value={chapterComicId} onChange={(e) => setChapterComicId(e.target.value)} className="field" required>
+                <option value="">{t('comics')}…</option>
+                {sortedComics.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              </select>
+              <input type="number" min={0} step="0.5" value={chNumber}
+                onChange={(e) => setChNumber(Number(e.target.value))}
+                placeholder={t('chapterNumber')} className="field" required />
+              <input value={chTitle} onChange={(e) => setChTitle(e.target.value)}
+                placeholder={t('chapterTitle')} className="field" />
+            </div>
+
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles(e.dataTransfer.files); }}
+              onClick={() => fileRef.current?.click()}
+              className={`rounded-3xl border-2 border-dashed p-10 text-center cursor-pointer transition ${
+                dragOver ? 'border-aw-pink bg-aw-pink/10' : 'border-aw-purple/40 hover:border-aw-purple/80'}`}>
+              <ImagePlus className="mx-auto text-aw-purple" size={40} />
+              <p className="font-bold mt-3">{t('dropPages')}</p>
+              <p className="text-xs text-aw-muted mt-1">JPEG · PNG · WebP · AVIF — 001, 002, 003…</p>
+              <input ref={fileRef} type="file" accept="image/*" multiple hidden
+                onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
+            </div>
+
+            {pages.length > 0 && (
+              <div>
+                <div className="text-sm font-bold text-aw-muted mb-2">
+                  {t('preview')}: {pages.length} {t('pages')}
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 gap-2.5">
+                  {pages.map((p, i) => (
+                    <div key={p.id} className="relative group">
+                      <PageArt url={p.url} className="w-full aspect-[3/4] object-cover rounded-xl" />
+                      <span className="absolute top-1 start-1 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">{i + 1}</span>
+                      <div className="absolute inset-x-1 bottom-1 flex justify-between opacity-0 group-hover:opacity-100 transition">
+                        <button type="button" onClick={() => movePage(i, -1)} className="bg-black/70 rounded-full p-1" aria-label={t('moveUp')}><ArrowUp size={12} /></button>
+                        <button type="button" onClick={() => setPages(pages.filter((x) => x.id !== p.id))} className="bg-rose-600/80 rounded-full p-1" aria-label={t('remove')}><X size={12} /></button>
+                        <button type="button" onClick={() => movePage(i, 1)} className="bg-black/70 rounded-full p-1" aria-label={t('moveDown')}><ArrowDown size={12} /></button>
+                      </div>
+                      <div className="text-[10px] text-aw-muted truncate mt-1">{p.name}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2 cursor-pointer text-sm font-semibold">
+                <input type="checkbox" checked={chPublished} onChange={(e) => setChPublished(e.target.checked)} className="accent-purple-500" />
+                {t('publish')}
+              </label>
+              <button disabled={!pages.length} className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow disabled:opacity-40">
+                {chPublished ? t('publish') : t('draft')}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {/* Moderation */}
+        <section className="mt-12">
+          <h2 className="text-2xl font-black flex items-center gap-2"><Flag className="text-aw-pink" />{t('reports')}</h2>
+          <div className="space-y-2.5 mt-4">
+            {db.reports.map((r) => (
+              <div key={r.id} className="glass rounded-2xl p-4 flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <b className="truncate block">{r.target}</b>
+                  <span className="text-sm text-aw-muted">{r.reason} · {new Date(r.createdAt).toLocaleDateString()}</span>
+                </div>
+                <span className={`chip ${r.status === 'open' ? '!text-amber-300 !border-amber-400/40' : '!text-emerald-300 !border-emerald-400/40'}`}>
+                  {r.status === 'open' ? t('open') : t('resolve')}
+                </span>
+                {r.status === 'open' && (
+                  <button className="chip active" onClick={() => update((d) => ({
+                    ...d, reports: d.reports.map((x) => x.id === r.id ? { ...x, status: 'resolved' as const } : x),
+                  }))}>{t('resolve')}</button>
+                )}
+              </div>
+            ))}
+            {!db.reports.length && <EmptyState title={t('noResults')} />}
+          </div>
+        </section>
+      </div>
+    </Gate>
+  );
+}
+
+export function OwnerPage() {
+  const { t, lang } = useI18n();
+  const { db, user, update } = useStore();
+  const [announcement, setAnnouncement] = useState(db.announcement);
+  const [saved, setSaved] = useState(false);
+
+  const totalViews = db.comics.reduce((s, c) => s + c.views, 0);
+  const totalPages = db.chapters.reduce((s, c) => s + c.pages.length, 0);
+  const topComics = [...db.comics].sort((a, b) => b.views - a.views).slice(0, 5);
+  const maxViews = Math.max(1, ...topComics.map((c) => c.views));
+
+  const moveSection = (i: number, delta: number) => {
+    update((d) => {
+      const sections = [...d.sections];
+      const j = i + delta;
+      if (j < 0 || j >= sections.length) return d;
+      [sections[i], sections[j]] = [sections[j], sections[i]];
+      return { ...d, sections };
+    });
+  };
+
+  const setRole = (userId: string, role: Role) => {
+    if (userId === user?.id) return; // owner cannot demote self here
+    update((d) => ({ ...d, users: d.users.map((u) => u.id === userId ? { ...u, role } : u) }));
+    if (supabase) void supabase.from('profiles').update({ role }).eq('id', userId);
+  };
+
+  return (
+    <Gate ownerOnly>
+      <div className="pt-8">
+        <h1 className="text-3xl md:text-4xl font-black flex items-center gap-3">
+          <Crown className="text-amber-300" size={32} />{t('owner')} <span className="grad-text">AW</span>
+        </h1>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mt-7">
+          {[
+            [t('users'), db.users.length], [t('comics'), db.comics.length],
+            [t('totalChapters'), db.chapters.length], [t('pages'), totalPages],
+            [t('totalViews'), fmtNum(totalViews)], [t('reports'), db.reports.filter((r) => r.status === 'open').length],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="glass rounded-3xl p-5 text-center">
+              <div className="text-2xl md:text-3xl font-black grad-text">{value}</div>
+              <div className="text-[11px] text-aw-muted font-bold mt-1">{label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6 mt-8">
+          <section className="glass rounded-3xl p-6">
+            <h2 className="font-black text-lg flex items-center gap-2"><BarChart3 className="text-aw-purple" />{t('trending')}</h2>
+            <div className="space-y-3.5 mt-5">
+              {topComics.map((c) => (
+                <div key={c.id}>
+                  <div className="flex justify-between text-sm font-semibold gap-3">
+                    <span className="truncate">{lang === 'fa' ? c.titleFa : c.title}</span>
+                    <span className="text-aw-muted flex items-center gap-1 shrink-0"><Eye size={13} />{fmtNum(c.views)}</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-aw-surface mt-1.5 overflow-hidden">
+                    <div className="h-full grad-btn rounded-full" style={{ width: `${(c.views / maxViews) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="glass rounded-3xl p-6">
+            <h2 className="font-black text-lg flex items-center gap-2"><BookOpen className="text-aw-purple" />{t('homepageSections')}</h2>
+            <div className="space-y-2 mt-4">
+              {db.sections.map((s, i) => (
+                <div key={s.key} className="flex items-center gap-2 bg-aw-surface/60 rounded-2xl px-3.5 py-2.5">
+                  <span className="flex-1 font-semibold text-sm">{lang === 'fa' ? s.titleFa : s.titleEn}</span>
+                  <button onClick={() => moveSection(i, -1)} className="p-1.5 hover:text-aw-purple" aria-label={t('moveUp')}><ArrowUp size={15} /></button>
+                  <button onClick={() => moveSection(i, 1)} className="p-1.5 hover:text-aw-purple" aria-label={t('moveDown')}><ArrowDown size={15} /></button>
+                  <button
+                    onClick={() => update((d) => ({
+                      ...d,
+                      sections: d.sections.map((x) => x.key === s.key ? { ...x, enabled: !x.enabled } : x),
+                    }))}
+                    className={`chip ${s.enabled ? 'active' : ''}`}>
+                    {s.enabled ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="glass rounded-3xl p-6 mt-6">
+          <h2 className="font-black text-lg flex items-center gap-2"><Users className="text-aw-purple" />{t('users')}</h2>
+          <div className="space-y-2.5 mt-4">
+            {db.users.map((u) => (
+              <div key={u.id} className="flex flex-wrap items-center gap-3 bg-aw-surface/60 rounded-2xl px-4 py-3">
+                <Avatar user={u} size={38} />
+                <div className="flex-1 min-w-[140px] leading-tight">
+                  <b>{u.displayName}</b>
+                  <div className="text-xs text-aw-muted">@{u.username} · {u.email}</div>
+                </div>
+                <select value={u.role} disabled={u.id === user?.id} aria-label={t('role')}
+                  onChange={(e) => setRole(u.id, e.target.value as Role)} className="field !w-auto !py-1.5 !text-sm">
+                  <option value="user">user</option>
+                  <option value="moderator">moderator</option>
+                  <option value="admin">admin</option>
+                  <option value="owner">owner</option>
+                </select>
+                {u.id !== user?.id && (
+                  <button className={`chip ${u.suspended ? 'active' : '!text-rose-300 !border-rose-400/40'}`}
+                    onClick={() => update((d) => ({
+                      ...d, users: d.users.map((x) => x.id === u.id ? { ...x, suspended: !x.suspended } : x),
+                    }))}>
+                    {u.suspended ? t('restore') : t('suspend')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="glass rounded-3xl p-6 mt-6 space-y-4">
+          <h2 className="font-black text-lg">{t('platformSettings')}</h2>
+          <label className="block">
+            <span className="text-sm font-bold text-aw-muted">{t('announcement')}</span>
+            <input value={announcement} onChange={(e) => setAnnouncement(e.target.value)} className="field mt-1" />
+          </label>
+          <div className="flex flex-wrap gap-6 text-sm font-semibold">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={db.registrationOpen} className="accent-purple-500"
+                onChange={(e) => update((d) => ({ ...d, registrationOpen: e.target.checked }))} />
+              {t('registrationOpen')}
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={db.maintenance} className="accent-pink-500"
+                onChange={(e) => update((d) => ({ ...d, maintenance: e.target.checked }))} />
+              {t('maintenanceMode')}
+            </label>
+          </div>
+          <button className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow"
+            onClick={() => {
+              update((d) => ({ ...d, announcement: announcement.trim() }));
+              setSaved(true);
+              setTimeout(() => setSaved(false), 2000);
+            }}>
+            {saved ? '✓ ' : ''}{t('save')}
+          </button>
+          <p className="text-xs text-aw-muted">
+            <Link to="/admin" className="text-aw-purple font-bold">{t('admin')}</Link>
+            {' · '}ANIME WORLD — ENTER YOUR NEXT WORLD
+          </p>
+        </section>
+      </div>
+    </Gate>
+  );
+}
