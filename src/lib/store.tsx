@@ -66,7 +66,8 @@ export const useStore = () => {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const demo = !isSupabaseConfigured;
-  const [db, setDb] = useState<Db>(() => loadDb());
+  const [db, setDb] = useState<Db>(() =>
+    demo ? loadDb() : { ...seedDb(), comics: [], chapters: [], users: [], comments: [] });
   const [loading, setLoading] = useState(!demo);
   const [sessionUserId, setSessionUserId] = useState<string | null>(
     () => (demo ? localStorage.getItem(SESSION_KEY) : null),
