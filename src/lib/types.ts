@@ -1,7 +1,7 @@
 export type ComicType = 'manhwa' | 'manga' | 'manhua';
 export type ComicStatus = 'ongoing' | 'completed' | 'hiatus';
 export type Role = 'owner' | 'admin' | 'moderator' | 'user';
-export type LibraryStatus = 'reading' | 'completed' | 'planned' | 'paused' | 'favorite';
+export type LibraryStatus = 'reading' | 'completed' | 'planned' | 'paused' | 'favorite' | 'dropped';
 
 export interface Comic {
   id: string;
@@ -53,6 +53,9 @@ export interface User {
   /** Demo mode only: SHA-256 hash of the local password. Never set for Supabase users. */
   passwordHash?: string;
   avatarHue: number;
+  avatarUrl?: string;
+  bannerUrl?: string;
+  isPublic?: boolean;
   bio: string;
   role: Role;
   favoriteGenres: string[];
@@ -60,7 +63,7 @@ export interface User {
   createdAt: string;
 }
 
-export interface LibraryEntry { userId: string; comicId: string; status: LibraryStatus; updatedAt: string; }
+export interface LibraryEntry { userId: string; comicId: string; status: LibraryStatus; updatedAt: string; addedAt?: string; note?: string; manualChapter?: number; }
 export interface Follow { userId: string; comicId: string; }
 export interface Progress {
   userId: string; comicId: string; chapterId: string;
@@ -84,7 +87,7 @@ export interface Report {
 }
 export interface HomepageSection { key: string; titleEn: string; titleFa: string; enabled: boolean; }
 export interface ReadingList {
-  id: string; userId: string; name: string; isPublic: boolean; comicIds: string[];
+  id: string; userId: string; name: string; description?: string; isPublic: boolean; comicIds: string[]; createdAt?: string;
 }
 
 export interface ReaderPrefs {
