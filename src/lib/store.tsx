@@ -44,6 +44,7 @@ interface Store {
   login: (email: string, password: string) => Promise<string | null>;
   register: (username: string, displayName: string, email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
+  deleteProfile: () => Promise<boolean>;
   resetPassword: (email: string) => Promise<void>;
   demoLoginAs: (role: Role) => void;
   // helpers
@@ -309,6 +310,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(SESSION_KEY);
   }, [demo]);
 
+  const deleteProfile = useCallback(async (): Promise<boolean> => {
+    const me = dbRef.current.users.find((u) => u.id === sessionUserId);
+    if (!me) return false;
+    if (!demo && supabase) {
+      const { error } = await supabase.from('profiles').delete().eq('id', me.id);
+      if (error) return false; // needs migration 0003 policy
+      await supabase.auth.signOut();
+    }
+    update((d) => ({
+      ...d,
+      users: d.users.filter((u) => u.id !== me.id),
+      library: d.library.filter((e) => e.userId !== me.id),
+      follows: d.follows.filter((f) => f.userId !== me.id),
+      progress: d.progress.filter((x) => x.userId !== me.id),
+      history: d.history.filter((x) => x.userId !== me.id),
+      lists: d.lists.filter((l) => l.userId !== me.id),
+      notifications: d.notifications.filter((n) => n.userId !== me.id),
+    }));
+    setSessionUserId(null);
+    localStorage.removeItem(SESSION_KEY);
+    return true;
+  }, [demo, sessionUserId, update]);
+
   const resetPassword = useCallback(async (email: string) => {
     if (!demo && supabase) await supabase.auth.resetPasswordForEmail(email);
     // Demo mode: simulated, nothing is sent anywhere.
@@ -450,7 +474,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     db, demo, loading, user, prefs, setPrefs, update,
-    login, register, logout, resetPassword, demoLoginAs,
+    login, register, logout, deleteProfile, resetPassword, demoLoginAs,
     comicBySlug, chaptersOf, latestChapter, userById,
     toggleLibrary, setLibraryStatus, removeFromLibrary, saveProfile, toggleFollow, saveProgress, notify, resetDemo,
   };
