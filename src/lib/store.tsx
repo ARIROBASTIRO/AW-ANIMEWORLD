@@ -12,6 +12,7 @@ import {
 const DB_KEY = 'aw-db-v1';
 const SESSION_KEY = 'aw-session-v1';
 const PREFS_KEY = 'aw-reader-prefs-v1';
+const USERDATA_KEY = 'aw-userdata-v1';
 
 export const defaultPrefs: ReaderPrefs = {
   mode: 'vertical', direction: 'rtl', fit: 'width', background: 'dark',
@@ -51,6 +52,9 @@ interface Store {
   latestChapter: (comicId: string) => Chapter | undefined;
   userById: (id: string) => User | undefined;
   toggleLibrary: (comicId: string, status?: LibraryStatus) => void;
+  setLibraryStatus: (comicId: string, status: LibraryStatus, meta?: { note?: string; manualChapter?: number }) => void;
+  removeFromLibrary: (comicId: string) => void;
+  saveProfile: (patch: Partial<Pick<User, 'displayName' | 'bio' | 'avatarUrl' | 'bannerUrl' | 'isPublic' | 'favoriteGenres'>>) => Promise<void>;
   toggleFollow: (comicId: string) => void;
   saveProgress: (comicId: string, chapterId: string, page: number, percent: number) => void;
   notify: (userId: string, kind: 'chapter' | 'reply' | 'system' | 'announcement', title: string, body: string, link: string) => void;
@@ -67,7 +71,8 @@ export const useStore = () => {
 export function StoreProvider({ children }: { children: ReactNode }) {
   const demo = !isSupabaseConfigured;
   const [db, setDb] = useState<Db>(() =>
-    demo ? loadDb() : { ...seedDb(), comics: [], chapters: [], users: [], comments: [] });
+    demo ? loadDb() : { ...seedDb(), comics: [], chapters: [], users: [], comments: [],
+      ...(() => { try { return JSON.parse(localStorage.getItem(USERDATA_KEY) || '{}'); } catch { return {}; } })() });
   const [loading, setLoading] = useState(!demo);
   const [sessionUserId, setSessionUserId] = useState<string | null>(
     () => (demo ? localStorage.getItem(SESSION_KEY) : null),
@@ -82,7 +87,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const update = useCallback((fn: (db: Db) => Db) => {
     setDb((prev) => {
       const next = fn(prev);
-      if (demo) { try { localStorage.setItem(DB_KEY, JSON.stringify(next)); } catch { /* quota */ } }
+      try {
+        if (demo) localStorage.setItem(DB_KEY, JSON.stringify(next));
+        else localStorage.setItem(USERDATA_KEY, JSON.stringify({
+          library: next.library, follows: next.follows, progress: next.progress,
+          history: next.history, lists: next.lists, reviews: next.reviews,
+        }));
+      } catch { /* quota */ }
       return next;
     });
   }, [demo]);
@@ -155,6 +166,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         displayName: data?.display_name || data?.username || 'Reader',
         email: email || '',
         avatarHue: data?.avatar_hue ?? 272,
+        avatarUrl: data?.avatar_url || '',
+        bannerUrl: data?.banner_url || '',
+        isPublic: data?.is_public !== false,
         bio: data?.bio || '',
         role: (data?.role as Role) || 'user',
         favoriteGenres: data?.favorite_genres || [],
@@ -163,6 +177,71 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       };
       setDb((prev) => ({ ...prev, users: [profile, ...prev.users.filter((u) => u.id !== userId)] }));
       setSessionUserId(userId);
+      // Load own library/progress/history/follows/lists + public profiles.
+      try {
+        const [fav, prog, hist, fol, lists, items, profiles] = await Promise.all([
+          supabase.from('favorites').select('*').eq('user_id', userId),
+          supabase.from('reading_progress').select('*').eq('user_id', userId),
+          supabase.from('reading_history').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(200),
+          supabase.from('follows').select('*').eq('user_id', userId),
+          supabase.from('reading_lists').select('*').eq('user_id', userId),
+          supabase.from('reading_list_items').select('*'),
+          supabase.from('profiles').select('*').limit(200),
+        ]);
+        if (cancelled) return;
+        setDb((prev) => {
+          const others = ((profiles.data || []) as any[])
+            .filter((x) => x.id !== userId)
+            .map((x): User => ({
+              id: x.id, username: x.username, displayName: x.display_name || x.username,
+              email: '', avatarHue: x.avatar_hue ?? 272, avatarUrl: x.avatar_url || '',
+              bannerUrl: x.banner_url || '', isPublic: x.is_public !== false,
+              bio: x.bio || '', role: (x.role as Role) || 'user',
+              favoriteGenres: x.favorite_genres || [], suspended: !!x.suspended,
+              createdAt: x.created_at || new Date().toISOString(),
+            }));
+          const itemMap = new Map<string, string[]>();
+          for (const it of (items.data || []) as any[]) {
+            const arr = itemMap.get(it.list_id) || []; arr.push(it.comic_id); itemMap.set(it.list_id, arr);
+          }
+          const remoteLib = ((fav.data || []) as any[]).map((r) => ({
+            userId, comicId: r.comic_id, status: r.status as LibraryStatus,
+            updatedAt: r.updated_at, addedAt: r.added_at || r.updated_at,
+            note: r.note || '', manualChapter: r.manual_chapter ?? undefined,
+          }));
+          const localOnly = prev.library.filter((e) => e.userId === userId
+            && !remoteLib.some((r) => r.comicId === e.comicId));
+          return {
+            ...prev,
+            users: [profile, ...others],
+            library: [...prev.library.filter((e) => e.userId !== userId), ...remoteLib, ...localOnly],
+            progress: prog.data?.length ? [
+              ...prev.progress.filter((x) => x.userId !== userId),
+              ...((prog.data || []) as any[]).map((r) => ({
+                userId, comicId: r.comic_id, chapterId: r.chapter_id || '',
+                page: r.page || 0, percent: r.percent || 0, updatedAt: r.updated_at,
+              })),
+            ] : prev.progress,
+            history: hist.data?.length ? [
+              ...prev.history.filter((x) => x.userId !== userId),
+              ...((hist.data || []) as any[]).map((r) => ({
+                id: r.id, userId, comicId: r.comic_id, chapterId: r.chapter_id || '', at: r.created_at,
+              })),
+            ] : prev.history,
+            follows: fol.data?.length ? [
+              ...prev.follows.filter((x) => x.userId !== userId),
+              ...((fol.data || []) as any[]).map((r) => ({ userId, comicId: r.comic_id })),
+            ] : prev.follows,
+            lists: lists.data?.length ? [
+              ...prev.lists.filter((x) => x.userId !== userId),
+              ...((lists.data || []) as any[]).map((r) => ({
+                id: r.id, userId, name: r.name, description: r.description || '',
+                isPublic: !!r.is_public, comicIds: itemMap.get(r.id) || [], createdAt: r.created_at,
+              })),
+            ] : prev.lists,
+          };
+        });
+      } catch (e) { console.error('Supabase user data load failed', e); }
     };
     supabase.auth.getSession().then(({ data }) =>
       applySession(data.session?.user.id || null, data.session?.user.email));
@@ -263,24 +342,81 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }));
   }, [update]);
 
-  const toggleLibrary = useCallback((comicId: string, status: LibraryStatus = 'reading') => {
+  const writeLibraryRemote = useCallback(async (
+    comicId: string, status: LibraryStatus, meta?: { note?: string; manualChapter?: number },
+  ) => {
+    if (demo || !supabase || !user) return;
+    const base = { user_id: user.id, comic_id: comicId, status, updated_at: new Date().toISOString() };
+    const full = { ...base, note: meta?.note ?? null, manual_chapter: meta?.manualChapter ?? null };
+    const { error } = await supabase.from('favorites').upsert(full);
+    if (error) await supabase.from('favorites').upsert(base); // pre-migration fallback
+  }, [demo, user]);
+
+  const setLibraryStatus = useCallback((
+    comicId: string, status: LibraryStatus, meta?: { note?: string; manualChapter?: number },
+  ) => {
     if (!user) return;
+    const now = new Date().toISOString();
     update((d) => {
       const existing = d.library.find((e) => e.userId === user.id && e.comicId === comicId);
-      if (existing && existing.status === status)
-        return { ...d, library: d.library.filter((e) => e !== existing) };
-      if (existing)
-        return { ...d, library: d.library.map((e) => e === existing ? { ...e, status, updatedAt: new Date().toISOString() } : e) };
-      return { ...d, library: [...d.library, { userId: user.id, comicId, status, updatedAt: new Date().toISOString() }] };
+      const entry = {
+        userId: user.id, comicId, status, updatedAt: now,
+        addedAt: existing?.addedAt || now,
+        note: meta?.note ?? existing?.note ?? '',
+        manualChapter: meta?.manualChapter ?? existing?.manualChapter,
+      };
+      return { ...d, library: existing
+        ? d.library.map((e) => (e === existing ? entry : e))
+        : [...d.library, entry] };
     });
-  }, [user, update]);
+    void writeLibraryRemote(comicId, status, meta);
+  }, [user, update, writeLibraryRemote]);
+
+  const removeFromLibrary = useCallback((comicId: string) => {
+    if (!user) return;
+    update((d) => ({ ...d, library: d.library.filter((e) => !(e.userId === user.id && e.comicId === comicId)) }));
+    if (!demo && supabase)
+      void supabase.from('favorites').delete().eq('user_id', user.id).eq('comic_id', comicId);
+  }, [user, update, demo]);
+
+  const toggleLibrary = useCallback((comicId: string, status: LibraryStatus = 'reading') => {
+    if (!user) return;
+    const existing = dbRef.current.library.find((e) => e.userId === user.id && e.comicId === comicId);
+    if (existing && existing.status === status) removeFromLibrary(comicId);
+    else setLibraryStatus(comicId, status);
+  }, [user, setLibraryStatus, removeFromLibrary]);
+
+  const saveProfile = useCallback(async (
+    patch: Partial<Pick<User, 'displayName' | 'bio' | 'avatarUrl' | 'bannerUrl' | 'isPublic' | 'favoriteGenres'>>,
+  ) => {
+    if (!user) return;
+    update((d) => ({ ...d, users: d.users.map((u) => (u.id === user.id ? { ...u, ...patch } : u)) }));
+    if (demo || !supabase) return;
+    const row: Record<string, unknown> = {};
+    if (patch.displayName !== undefined) row.display_name = patch.displayName;
+    if (patch.bio !== undefined) row.bio = patch.bio;
+    if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl || null;
+    if (patch.favoriteGenres !== undefined) row.favorite_genres = patch.favoriteGenres;
+    if (Object.keys(row).length)
+      await supabase.from('profiles').update(row).eq('id', user.id);
+    const extra: Record<string, unknown> = {};
+    if (patch.bannerUrl !== undefined) extra.banner_url = patch.bannerUrl || null;
+    if (patch.isPublic !== undefined) extra.is_public = patch.isPublic;
+    if (Object.keys(extra).length)
+      await supabase.from('profiles').update(extra).eq('id', user.id); // needs migration 0002; local fallback kept
+  }, [user, update, demo]);
 
   const toggleFollow = useCallback((comicId: string) => {
     if (!user) return;
     update((d) => d.follows.some((f) => f.userId === user.id && f.comicId === comicId)
       ? { ...d, follows: d.follows.filter((f) => !(f.userId === user.id && f.comicId === comicId)) }
       : { ...d, follows: [...d.follows, { userId: user.id, comicId }] });
-  }, [user, update]);
+    if (!demo && supabase) {
+      const exists = dbRef.current.follows.some((f) => f.userId === user.id && f.comicId === comicId);
+      if (exists) void supabase.from('follows').delete().eq('user_id', user.id).eq('comic_id', comicId);
+      else void supabase.from('follows').upsert({ user_id: user.id, comic_id: comicId });
+    }
+  }, [user, update, demo]);
 
   const saveProgress = useCallback((comicId: string, chapterId: string, page: number, percent: number) => {
     if (!user) return;
@@ -299,6 +435,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         user_id: user.id, comic_id: comicId, chapter_id: chapterId, page, percent,
         updated_at: new Date().toISOString(),
       });
+      void supabase.from('reading_history').insert({
+        user_id: user.id, comic_id: comicId, chapter_id: chapterId,
+      });
     }
   }, [user, update, demo]);
 
@@ -313,7 +452,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     db, demo, loading, user, prefs, setPrefs, update,
     login, register, logout, resetPassword, demoLoginAs,
     comicBySlug, chaptersOf, latestChapter, userById,
-    toggleLibrary, toggleFollow, saveProgress, notify, resetDemo,
+    toggleLibrary, setLibraryStatus, removeFromLibrary, saveProfile, toggleFollow, saveProgress, notify, resetDemo,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
