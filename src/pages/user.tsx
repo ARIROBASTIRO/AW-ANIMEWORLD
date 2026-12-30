@@ -764,12 +764,6 @@ function ImageCropper({ src, kind, lang, onCancel, onConfirm }: {
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [nat, setNat] = useState({ w: 0, h: 0 });
   const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinch = useRef<{ dist: number; zoom: number } | null>(null);
-  const applyZoom = (z: number) => {
-    const nz = Math.min(4, Math.max(1, z));
-    setZoom(nz); setPos((p) => clamp(p.x, p.y, nz));
-  };
   const baseScale = nat.w ? Math.max(frameW / nat.w, frameH / nat.h) : 1;
   const scale = baseScale * zoom;
   const dispW = nat.w * scale, dispH = nat.h * scale;
@@ -809,44 +803,23 @@ function ImageCropper({ src, kind, lang, onCancel, onConfirm }: {
         </p>
         <div className="relative mx-auto mt-4 overflow-hidden bg-black/60 touch-none select-none cursor-grab active:cursor-grabbing"
           style={{ width: frameW, height: frameH, maxWidth: '100%', borderRadius: isAvatar ? '50%' : 16 }}
-          onWheel={(e) => { e.preventDefault(); applyZoom(zoom * (e.deltaY < 0 ? 1.08 : 0.92)); }}
-          onPointerDown={(e) => {
-            pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-            if (pointers.current.size === 2) {
-              const [a, b] = [...pointers.current.values()];
-              pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom };
-              drag.current = null;
-            } else drag.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y };
-          }}
-          onPointerMove={(e) => {
-            if (!pointers.current.has(e.pointerId)) return;
-            pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-            if (pointers.current.size === 2 && pinch.current) {
-              const [a, b] = [...pointers.current.values()];
-              applyZoom(pinch.current.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.dist));
-            } else if (drag.current) setPos(clamp(drag.current.x + e.clientX - drag.current.px, drag.current.y + e.clientY - drag.current.py));
-          }}
-          onPointerUp={(e) => { pointers.current.delete(e.pointerId); drag.current = null; pinch.current = null; }}
-          onPointerCancel={(e) => { pointers.current.delete(e.pointerId); drag.current = null; pinch.current = null; }}>
+          onPointerDown={(e) => { drag.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+          onPointerMove={(e) => { if (drag.current) setPos(clamp(drag.current.x + e.clientX - drag.current.px, drag.current.y + e.clientY - drag.current.py)); }}
+          onPointerUp={() => { drag.current = null; }}
+          onPointerCancel={() => { drag.current = null; }}>
           <img src={src} alt="" draggable={false}
             onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
             className="absolute pointer-events-none"
-            style={{ width: dispW || 'auto', height: dispH || 'auto', left: '50%', top: '50%',
+            style={{ width: dispW || 'auto', height: dispH || 'auto', maxWidth: 'none', left: '50%', top: '50%',
               transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px))` }} />
           <div className="absolute inset-0 pointer-events-none border-2 border-aw-purple/80"
             style={{ borderRadius: isAvatar ? '50%' : 16 }} />
         </div>
-        <div className="flex items-center justify-center gap-3 mt-5">
-          <button type="button" aria-label="Zoom out" onClick={() => applyZoom(zoom / 1.2)}
-            className="chip !px-4 min-h-11 text-lg font-black">−</button>
-          <span className="text-sm font-black text-aw-muted">{lang === 'fa' ? 'زوم' : 'Zoom'} {Math.round(zoom * 100)}٪</span>
-          <button type="button" aria-label="Zoom in" onClick={() => applyZoom(zoom * 1.2)}
-            className="chip !px-4 min-h-11 text-lg font-black">+</button>
-        </div>
-        <p className="text-[11px] text-aw-muted text-center mt-2">
-          {lang === 'fa' ? 'با دو انگشت روی عکس هم می‌توانی زوم کنی' : 'Pinch the image to zoom'}
-        </p>
+        <label className="flex items-center gap-3 mt-5 text-sm font-bold text-aw-muted">
+          {lang === 'fa' ? 'بزرگ‌نمایی' : 'Zoom'}
+          <input type="range" min={1} max={3} step={0.01} value={zoom} className="flex-1 accent-purple-500"
+            onChange={(e) => { const z = Number(e.target.value); setZoom(z); setPos((p) => clamp(p.x, p.y, z)); }} />
+        </label>
         <div className="flex gap-2 mt-5">
           <button onClick={confirm} disabled={!nat.w}
             className="grad-btn text-white font-black flex-1 min-h-11 rounded-full shadow-glow disabled:opacity-50">
