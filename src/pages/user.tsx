@@ -51,7 +51,7 @@ export function LibraryPage() {
   return (
     <RequireAuth>
       <div className="pt-8">
-        <h1 className="text-3xl md:text-4xl font-black">{t('library')} <span className="grad-text">AW</span></h1>
+        <h1 className="page-title">{t('library')} <span className="grad-text">AW</span></h1>
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-6 pb-1">
           {LIB_TABS.map(({ key, labelKey }) => (
             <button key={key} onClick={() => setTab(key)} className={`chip !px-4 !py-2 ${tab === key ? 'active' : ''}`}>
@@ -60,7 +60,7 @@ export function LibraryPage() {
           ))}
         </div>
         {comics.length ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4 mt-6">
             {comics.map((c) => <ComicCard key={c.id} comic={c} />)}
           </div>
         ) : (
@@ -152,7 +152,7 @@ export function HistoryPage() {
     <RequireAuth>
       <div className="pt-8 max-w-3xl">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl md:text-4xl font-black">{t('history')} <span className="grad-text">AW</span></h1>
+          <h1 className="page-title">{t('history')} <span className="grad-text">AW</span></h1>
           {entries.length > 0 && (
             <button className="chip" onClick={() => user && update((d) => ({
               ...d,
@@ -203,7 +203,7 @@ export function NotificationsPage() {
     <RequireAuth>
       <div className="pt-8 max-w-3xl">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl md:text-4xl font-black">{t('notifications')} <span className="grad-text">AW</span></h1>
+          <h1 className="page-title">{t('notifications')} <span className="grad-text">AW</span></h1>
           {items.some((n) => !n.read) && (
             <button className="chip" onClick={() => user && update((d) => ({
               ...d,
@@ -259,7 +259,7 @@ export function ProfilePage() {
       <div className="glass rounded-[2rem] p-7 md:p-9 flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-start">
         <Avatar user={profile} size={104} />
         <div className="flex-1">
-          <h1 className="text-3xl font-black flex items-center gap-2 justify-center sm:justify-start">
+          <h1 className="page-title flex items-center gap-2 justify-center sm:justify-start text-center sm:text-start">
             {profile.displayName}
             {profile.role === 'owner' && <Crown className="text-amber-300" size={22} />}
           </h1>
@@ -299,7 +299,7 @@ export function ProfilePage() {
       {followed.length > 0 && (
         <section className="mt-9">
           <h2 className="text-xl font-black mb-4">{t('followedSeries')}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4">
             {followed.map((c) => <ComicCard key={c.id} comic={c} />)}
           </div>
         </section>
@@ -359,7 +359,7 @@ export function SettingsPage() {
 
   return (
     <div className="pt-8 max-w-3xl space-y-6">
-      <h1 className="text-3xl md:text-4xl font-black">{t('settings')} <span className="grad-text">AW</span></h1>
+      <h1 className="page-title">{t('settings')} <span className="grad-text">AW</span></h1>
 
       <section className="glass rounded-3xl p-6 space-y-4">
         <h2 className="font-black text-lg">{t('account')}</h2>
@@ -480,7 +480,7 @@ export function CommunityPage() {
         <div className="flex items-center gap-4">
           <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-16 h-16 rounded-2xl object-contain bg-black shadow-glow border border-aw-purple/40" />
           <div>
-            <h1 className="text-3xl md:text-4xl font-black">{t('community')} <span className="grad-text">AW</span></h1>
+            <h1 className="page-title">{t('community')} <span className="grad-text">AW</span></h1>
             <p className="text-aw-muted text-sm mt-1">{t('aboutText')}</p>
           </div>
         </div>
@@ -489,7 +489,7 @@ export function CommunityPage() {
       </div>
       <aside>
         <h2 className="text-lg font-black mb-4">{t('trending')}</h2>
-        <div className="grid grid-cols-3 lg:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3">
           {popular.map((c) => <ComicCard key={c.id} comic={c} compact />)}
         </div>
       </aside>
@@ -525,17 +525,17 @@ export function AuthPage() {
   };
 
   return (
-    <div className="pt-12 max-w-md mx-auto">
+    <div className="pt-6 sm:pt-12 max-w-md mx-auto w-full">
       <div className="text-center mb-7">
-        <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-32 h-32 rounded-[1.8rem] object-contain bg-black mx-auto shadow-glow border border-aw-purple/40" />
+        <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-24 h-24 sm:w-32 sm:h-32 rounded-[1.8rem] object-contain bg-black mx-auto shadow-glow border border-aw-purple/40" />
         <h1 className="text-2xl font-black mt-5">{mode === 'login' ? t('welcomeBack') : t('joinAw')}</h1>
         <p className="text-aw-muted text-sm mt-1">{t('slogan')}</p>
       </div>
-      <form onSubmit={submit} className="glass rounded-[2rem] p-7 space-y-4 shadow-card">
+      <form onSubmit={submit} className="glass rounded-[2rem] p-5 sm:p-7 space-y-4 shadow-card">
         <div className="grid grid-cols-2 gap-1.5 bg-aw-bg2 rounded-full p-1">
           {(['login', 'register'] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)}
-              className={`py-2.5 rounded-full font-bold text-sm transition ${mode === m ? 'grad-btn text-white' : 'text-aw-muted'}`}>
+              className={`min-h-11 py-2.5 rounded-full font-bold text-sm transition ${mode === m ? 'grad-btn text-white' : 'text-aw-muted'}`}>
               {t(m)}
             </button>
           ))}
