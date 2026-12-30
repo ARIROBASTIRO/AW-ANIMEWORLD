@@ -228,7 +228,7 @@ export function Layout() {
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 className="lg:hidden fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
               <motion.nav initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-                transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 30, mass: 0.9 }}
                 className="lg:hidden fixed inset-x-0 bottom-0 z-[66] glass rounded-t-[2rem] shadow-card max-h-[82dvh] overflow-y-auto"
                 style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }} aria-label="Menu">
                 <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-aw-purple/40" />
