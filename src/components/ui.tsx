@@ -99,7 +99,8 @@ export function StatusBadge({ status }: { status: Comic['status'] }) {
   return <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${color}`}>{t(status)}</span>;
 }
 
-export function Avatar({ user, size = 36 }: { user: Pick<User, 'displayName' | 'avatarHue'>; size?: number }) {
+export function Avatar({ user, size = 36 }: { user: Pick<User, 'displayName' | 'avatarHue' | 'avatarUrl'>; size?: number }) {
+  if (user.avatarUrl) return <img src={user.avatarUrl} alt={user.displayName} className="rounded-full object-cover shrink-0 border border-white/20" style={{ width: size, height: size }} />;
   return (
     <span
       className="grid place-items-center rounded-full font-black text-white shrink-0 border border-white/20"
