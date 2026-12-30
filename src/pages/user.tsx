@@ -645,22 +645,6 @@ export function ProfilePage() {
               ))}
             </div>
           )}
-          <div className="flex flex-wrap gap-2 mt-5">
-            {isSelf && (
-              <Link to="/settings" className="grad-btn text-white font-black px-6 min-h-11 inline-flex items-center gap-2 rounded-full shadow-glow">
-                <UserPen size={16} />{t('editProfile')}
-              </Link>
-            )}
-            <button className="chip !px-5 min-h-11" onClick={async () => {
-              try { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
-            }}>
-              <Share2 size={15} />{copied ? t('copied') : t('shareProfile')}
-            </button>
-            <span className="chip !px-4 min-h-11">
-              {profile.isPublic === false ? <Lock size={14} /> : <Globe size={14} />}
-              {t(profile.isPublic === false ? 'privateProfile' : 'publicProfile')}
-            </span>
-          </div>
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3 mt-6 text-center">
             {stats.map((s) => (
               <div key={s.label} className="bg-aw-surface/70 rounded-2xl px-2 py-4">
