@@ -124,10 +124,20 @@ export function Layout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const unread = user ? db.notifications.filter((n) => n.userId === user.id && !n.read).length : 0;
 
   useEffect(() => { setMenuOpen(false); setUserMenu(false); }, [location.pathname]);
+  useEffect(() => {
+    if (!userMenu) return;
+    const close = (e: Event) => {
+      if (!userMenuRef.current?.contains(e.target as Node)) setUserMenu(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); };
+  }, [userMenu]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true); }
@@ -183,7 +193,7 @@ export function Layout() {
                 <Bell size={20} />
                 {unread > 0 && <span className="absolute top-0.5 end-0.5 bg-aw-pink text-white text-[10px] font-bold rounded-full min-w-4 h-4 grid place-items-center px-0.5">{unread}</span>}
               </Link>
-              <div className="relative">
+              <div className="relative" ref={userMenuRef}>
                 <button onClick={() => setUserMenu((v) => !v)} aria-label={t('profile')}><Avatar user={user} /></button>
                 <AnimatePresence>
                   {userMenu && (
