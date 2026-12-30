@@ -235,7 +235,7 @@ export default function ComicDetail() {
               <>
                 <FancySelect className="w-auto min-w-[10rem] font-bold" value={inLib ? inLib.status : ''} ariaLabel={t('addLibrary')}
                   onChange={(v) => { if (v) toggleLibrary(comic.id, v as LibraryStatus); }}
-                  options={[{ value: '', label: t('addLibrary') }, { value: 'reading', label: t('reading') }, { value: 'planned', label: t('planned') }, { value: 'paused', label: t('paused') }, { value: 'completed', label: t('completed') }, { value: 'favorite', label: t('favorite') }]} />
+                  options={[{ value: '', label: t('addLibrary') }, { value: 'reading', label: t('reading') }, { value: 'planned', label: t('planned') }, { value: 'paused', label: t('paused') }, { value: 'completed', label: t('completed') }, { value: 'favorite', label: t('favorite') }, { value: 'dropped', label: t('dropped') }]} />
                 {inLib && (
                   <button onClick={() => toggleLibrary(comic.id, inLib.status)}
                     className="glass font-bold px-4 py-3 rounded-full text-aw-pink flex items-center gap-1.5">
