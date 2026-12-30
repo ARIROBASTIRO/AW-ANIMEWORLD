@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bell, BookOpen, Compass, Flame, Home, Library, LogOut, Menu, Search,
-  Settings, Shield, Sparkles, User as UserIcon, X, Crown,
+  Settings, Shield, Sparkles, TrendingUp, User as UserIcon, X, Crown,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
@@ -60,7 +60,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm p-4 pt-[10vh]"
+        <motion.div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm p-3 sm:p-4 pt-[max(12px,env(safe-area-inset-top))] sm:pt-[10vh]"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           onClick={onClose}>
           <motion.div className="glass max-w-xl mx-auto rounded-3xl overflow-hidden shadow-card"
@@ -70,12 +70,12 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
               <Search className="text-aw-purple" size={20} />
               <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)}
                 placeholder={t('searchHint')}
-                className="flex-1 bg-transparent text-lg placeholder:text-aw-muted/70 border-0"
+                className="flex-1 min-w-0 bg-transparent text-base sm:text-lg placeholder:text-aw-muted/70 border-0"
                 style={{ boxShadow: 'none' }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) go(`/explore?q=${encodeURIComponent(q.trim())}`, q.trim()); }} />
-              <button onClick={onClose} aria-label="Close"><X size={20} /></button>
+              <button onClick={onClose} aria-label="Close" className="grid place-items-center min-w-11 min-h-11 shrink-0"><X size={20} /></button>
             </div>
-            <div className="max-h-[55vh] overflow-y-auto p-3">
+            <div className="max-h-[70dvh] sm:max-h-[55vh] overflow-y-auto p-3">
               {results.map((c) => (
                 <button key={c.id} onClick={() => go(`/comic/${c.slug}`, q.trim())}
                   className="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-aw-surface text-start transition">
@@ -131,6 +131,7 @@ export function Layout() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true); }
+      if (e.key === 'Escape') { setMenuOpen(false); setUserMenu(false); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -155,7 +156,7 @@ export function Layout() {
         <div className="grad-btn text-white text-center text-sm font-semibold py-2 px-4">{db.announcement}</div>
       )}
       <header className="sticky top-0 z-[60] backdrop-blur-xl bg-aw-bg/75 border-b border-aw-purple/15">
-        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
+        <div className="aw-container h-14 sm:h-16 flex items-center gap-2 sm:gap-4">
           <Logo />
           <nav className="hidden lg:flex items-center gap-1 ms-2">
             {NAV.map(({ to, key }) => (
@@ -167,18 +168,18 @@ export function Layout() {
           </nav>
           <div className="flex-1" />
           <button onClick={() => setSearchOpen(true)} aria-label={t('search')}
-            className="flex items-center gap-2 text-aw-muted hover:text-white border border-aw-purple/25 rounded-full px-3 py-2 text-sm transition">
+            className="flex items-center justify-center gap-2 text-aw-muted hover:text-white border border-aw-purple/25 rounded-full min-w-11 min-h-11 px-3 py-2 text-sm transition">
             <Search size={17} />
             <span className="hidden md:inline">{t('search')}</span>
             <kbd className="hidden md:inline text-[10px] bg-aw-surface rounded px-1.5 py-0.5">Ctrl K</kbd>
           </button>
           <button onClick={() => setLang(lang === 'fa' ? 'en' : 'fa')}
-            className="font-black text-sm border border-aw-purple/25 rounded-full px-3 py-2 hover:border-aw-purple/70 transition" aria-label={t('language')}>
+            className="font-black text-sm border border-aw-purple/25 rounded-full min-w-11 min-h-11 px-3 py-2 hover:border-aw-purple/70 transition" aria-label={t('language')}>
             {lang === 'fa' ? 'EN' : 'فا'}
           </button>
           {user ? (
             <>
-              <Link to="/notifications" className="relative p-2 text-aw-muted hover:text-white" aria-label={t('notifications')}>
+              <Link to="/notifications" className="relative grid place-items-center min-w-11 min-h-11 text-aw-muted hover:text-white" aria-label={t('notifications')}>
                 <Bell size={20} />
                 {unread > 0 && <span className="absolute top-0.5 end-0.5 bg-aw-pink text-white text-[10px] font-bold rounded-full min-w-4 h-4 grid place-items-center px-0.5">{unread}</span>}
               </Link>
@@ -214,35 +215,52 @@ export function Layout() {
               </div>
             </>
           ) : (
-            <Link to="/auth" className="grad-btn text-white font-bold text-sm px-4 py-2 rounded-full shadow-glow">{t('login')}</Link>
+            <Link to="/auth" className="grad-btn text-white font-bold text-sm px-4 min-h-11 inline-flex items-center rounded-full shadow-glow">{t('login')}</Link>
           )}
-          <button className="lg:hidden p-2" onClick={() => setMenuOpen((v) => !v)} aria-label="Menu">
+          <button className="lg:hidden grid place-items-center min-w-11 min-h-11" onClick={() => setMenuOpen((v) => !v)} aria-label="Menu" aria-expanded={menuOpen}>
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
         <AnimatePresence>
           {menuOpen && (
-            <motion.nav initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-              className="lg:hidden overflow-hidden border-t border-aw-purple/15">
-              <div className="p-3 grid grid-cols-2 gap-1.5">
-                {NAV.map(({ to, key, icon: Icon }) => (
-                  <NavLink key={to} to={to} end={to === '/'}
-                    className={({ isActive }) => `flex items-center gap-2 px-3 py-2.5 rounded-xl font-semibold text-sm ${isActive ? 'bg-aw-surface text-white' : 'text-aw-muted'}`}>
-                    <Icon size={16} className="text-aw-purple" />{t(key as never)}
-                  </NavLink>
-                ))}
-              </div>
-            </motion.nav>
+            <>
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                className="lg:hidden fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm" onClick={() => setMenuOpen(false)} />
+              <motion.nav initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
+                transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+                className="lg:hidden fixed inset-x-0 bottom-0 z-[66] glass rounded-t-[2rem] shadow-card max-h-[82dvh] overflow-y-auto"
+                style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }} aria-label="Menu">
+                <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-aw-purple/40" />
+                <div className="p-4 grid grid-cols-2 gap-2">
+                  {[
+                    ...NAV,
+                    { to: '/trending', key: 'trending', icon: TrendingUp },
+                    { to: '/library', key: 'library', icon: Library },
+                    { to: '/history', key: 'history', icon: BookOpen },
+                    { to: '/notifications', key: 'notifications', icon: Bell },
+                    { to: '/settings', key: 'settings', icon: Settings },
+                    ...(user && (user.role === 'admin' || user.role === 'owner' || user.role === 'moderator')
+                      ? [{ to: '/admin', key: 'admin', icon: Shield }] : []),
+                    ...(user?.role === 'owner' ? [{ to: '/owner', key: 'owner', icon: Crown }] : []),
+                  ].map(({ to, key, icon: Icon }) => (
+                    <NavLink key={to + key} to={to} end={to === '/'} onClick={() => setMenuOpen(false)}
+                      className={({ isActive }) => `flex items-center gap-2.5 px-4 min-h-12 rounded-2xl font-semibold text-sm ${isActive ? 'grad-btn text-white' : 'bg-aw-surface/60 text-aw-muted'}`}>
+                      <Icon size={18} />{t(key as never)}
+                    </NavLink>
+                  ))}
+                </div>
+              </motion.nav>
+            </>
           )}
         </AnimatePresence>
       </header>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 pb-24 lg:pb-14">
+      <main className="aw-container aw-main flex-1 w-full min-w-0">
         <Outlet />
       </main>
 
       <footer className="border-t border-aw-purple/15 bg-aw-bg2/60">
-        <div className="max-w-7xl mx-auto px-4 py-10 grid md:grid-cols-3 gap-8">
+        <div className="aw-container py-10 grid md:grid-cols-3 gap-8">
           <div>
             <Logo />
             <p className="text-aw-muted text-sm mt-3 leading-relaxed">{t('aboutText')}</p>
@@ -262,23 +280,27 @@ export function Layout() {
             <span className="text-aw-muted/70 mt-2">{t('tagline')}</span>
           </div>
         </div>
-        <div className="text-center text-xs text-aw-muted/60 pb-24 lg:pb-6">© {new Date().getFullYear()} ANIME WORLD — AW · {t('slogan')}</div>
+        <div className="text-center text-xs text-aw-muted/60 pb-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom)+24px)] lg:pb-6">© {new Date().getFullYear()} ANIME WORLD — AW · {t('slogan')}</div>
       </footer>
 
       {/* Mobile bottom navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-[60] backdrop-blur-xl bg-aw-bg/85 border-t border-aw-purple/20"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <nav className="bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-[60] backdrop-blur-xl bg-aw-bg/90 border-t border-aw-purple/20" aria-label="Mobile">
         <div className="grid grid-cols-5">
           {[
             { to: '/', icon: Home, key: 'home' },
             { to: '/explore', icon: Compass, key: 'explore' },
             { to: '/library', icon: Library, key: 'library' },
-            { to: '/notifications', icon: Bell, key: 'notifications' },
+            { to: '/latest', icon: Sparkles, key: 'latest' },
             { to: user ? `/profile/${user.username}` : '/auth', icon: UserIcon, key: 'profile' },
           ].map(({ to, icon: Icon, key }) => (
             <NavLink key={key} to={to} end={to === '/'}
-              className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold ${isActive ? 'text-aw-purple' : 'text-aw-muted'}`}>
-              <Icon size={20} />{t(key as never)}
+              className={({ isActive }) => `relative flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-bold ${isActive ? 'text-white' : 'text-aw-muted'}`}>
+              {({ isActive }) => (<>
+                <span className={`grid place-items-center w-12 h-7 rounded-full transition ${isActive ? 'grad-btn shadow-glow' : ''}`}>
+                  <Icon size={20} />
+                </span>
+                {t(key as never)}
+              </>)}
             </NavLink>
           ))}
         </div>
