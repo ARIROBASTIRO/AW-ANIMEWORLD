@@ -28,7 +28,7 @@ function Hero({ comics }: { comics: Comic[] }) {
   const desc = lang === 'fa' ? comic.descriptionFa : comic.description;
 
   return (
-    <section className="relative mt-4 rounded-[2rem] overflow-hidden shadow-card min-h-[430px] md:min-h-[480px]">
+    <section className="relative mt-4 rounded-[2rem] overflow-hidden shadow-card min-h-[min(78dvh,430px)] md:min-h-[480px]">
       <AnimatePresence mode="wait">
         <motion.div key={comic.id} className="absolute inset-0"
           initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
@@ -38,7 +38,7 @@ function Hero({ comics }: { comics: Comic[] }) {
             : comic.coverUrl ? (
               <>
                 <img src={comic.coverUrl} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60" />
-                <img src={comic.coverUrl} alt={comic.title} className="absolute inset-y-0 end-0 h-full w-auto max-w-[55%] object-contain object-top" />
+                <img src={comic.coverUrl} alt={comic.title} className="absolute inset-y-0 end-0 h-full w-auto max-w-[70%] sm:max-w-[55%] object-contain object-top opacity-90 sm:opacity-100" />
               </>
             ) : <Cover comic={comic} className="w-full h-full" />}
           <div className="absolute inset-0 bg-gradient-to-t from-aw-bg via-aw-bg/55 to-transparent" />
@@ -48,7 +48,7 @@ function Hero({ comics }: { comics: Comic[] }) {
         </motion.div>
       </AnimatePresence>
 
-      <div className="relative z-10 flex flex-col justify-end min-h-[430px] md:min-h-[480px] p-6 md:p-10 max-w-2xl">
+      <div className="relative z-10 flex flex-col justify-end min-h-[min(78dvh,430px)] md:min-h-[480px] p-5 sm:p-6 md:p-10 max-w-2xl">
         <motion.div key={comic.id + '-txt'} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
           <div className="flex items-center gap-2 mb-3">
             <span className="text-[11px] font-black tracking-[.2em] px-2.5 py-1 rounded-full grad-btn text-white uppercase">{comic.type}</span>
@@ -58,8 +58,8 @@ function Hero({ comics }: { comics: Comic[] }) {
             )}
             <span className="flex items-center gap-1 text-sm text-aw-muted"><Eye size={14} />{fmtNum(comic.views)}</span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-black leading-tight drop-shadow">{title}</h1>
-          <p className="text-aw-muted mt-3 leading-relaxed line-clamp-3 max-w-xl">{desc}</p>
+          <h1 className="font-black leading-tight drop-shadow" style={{fontSize:'clamp(1.7rem,7vw,3rem)'}}>{title}</h1>
+          <p className="text-aw-muted mt-3 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-xl text-sm sm:text-base">{desc}</p>
           <div className="mt-4"><GenreChips genres={comic.genres} /></div>
           {latest && <p className="text-sm text-aw-cyan font-semibold mt-3">{t('lastChapter')}: {t('chapter')} {latest.number}</p>}
           <div className="flex flex-wrap gap-3 mt-6">
@@ -129,8 +129,8 @@ export default function Home() {
   if (loading) {
     return (
       <div className="mt-4 space-y-6">
-        <div className="skeleton rounded-[2rem] h-[440px] grid place-items-center"><img src={AW_LOGO} alt="ANIME WORLD" className="w-28 h-28 rounded-3xl object-contain bg-black shadow-glow" /></div>
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-4">
+        <div className="skeleton rounded-[2rem] h-[min(78dvh,440px)] grid place-items-center"><img src={AW_LOGO} alt="ANIME WORLD" className="w-28 h-28 rounded-3xl object-contain bg-black shadow-glow" /></div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton rounded-2xl aspect-[2/3]" />)}
         </div>
       </div>
@@ -147,8 +147,8 @@ export default function Home() {
           href={s.key === 'latest' ? '/latest' : s.key === 'trending' ? '/trending' : '/explore'} />
       ))}
       {comics.length > 0 && (
-        <section className="mt-14 glass rounded-[2rem] p-8 md:p-12 text-center relative overflow-hidden">
-          <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-36 h-36 md:w-44 md:h-44 rounded-[2rem] object-contain bg-black mx-auto shadow-glow border border-aw-purple/40" />
+        <section className="mt-10 md:mt-14 glass rounded-[2rem] p-5 sm:p-8 md:p-12 text-center relative overflow-hidden">
+          <img src={AW_LOGO} alt="ANIME WORLD official mascot" className="w-28 h-28 sm:w-36 sm:h-36 md:w-44 md:h-44 rounded-[2rem] object-contain bg-black mx-auto shadow-glow border border-aw-purple/40" />
           <h2 className="text-2xl md:text-3xl font-black mt-3">{t('slogan')}</h2>
           <p className="text-aw-muted mt-2">{t('tagline')}</p>
           <Link to="/explore" className="inline-block mt-6 grad-btn text-white font-black px-8 py-3 rounded-full shadow-glow">
