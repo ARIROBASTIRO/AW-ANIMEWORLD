@@ -221,6 +221,7 @@ export function Layout() {
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
+      </header>
         <AnimatePresence>
           {menuOpen && (
             <>
@@ -253,7 +254,6 @@ export function Layout() {
             </>
           )}
         </AnimatePresence>
-      </header>
 
       <main className="aw-container aw-main flex-1 w-full min-w-0">
         <Outlet />
