@@ -203,7 +203,7 @@ export function AdminPage() {
   return (
     <Gate>
       <div className="pt-8">
-        <h1 className="text-3xl md:text-4xl font-black flex items-center gap-3">
+        <h1 className="page-title flex items-center gap-3">
           <Shield className="text-aw-purple" size={32} />{t('admin')} <span className="grad-text">AW</span>
         </h1>
         {msg && <p className="mt-4 text-emerald-300 font-bold">{msg}</p>}
@@ -231,7 +231,7 @@ export function AdminPage() {
           </div>
 
           {editing && (
-            <form onSubmit={saveComic} className="glass rounded-3xl p-6 mt-5 grid md:grid-cols-2 gap-4">
+            <form onSubmit={saveComic} className="glass rounded-3xl p-4 sm:p-6 mt-5 grid md:grid-cols-2 gap-3 sm:gap-4">
               <input required value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })}
                 placeholder={`${t('title')} (EN)`} className="field" />
               <input value={editing.titleFa} onChange={(e) => setEditing({ ...editing, titleFa: e.target.value })}
@@ -329,7 +329,7 @@ export function AdminPage() {
                 }))} className="chip hidden sm:inline-flex">
                   {comic.published ? t('draft') : t('publish')}
                 </button>
-                <button onClick={() => setEditing({ ...comic })} className="p-2 hover:text-aw-purple" aria-label={t('edit')}><Pencil size={17} /></button>
+                <button onClick={() => setEditing({ ...comic })} className="grid place-items-center min-w-10 min-h-10 hover:text-aw-purple" aria-label={t('edit')}><Pencil size={17} /></button>
                 <button onClick={() => deleteComic(comic)} className="p-2 text-rose-300" aria-label={t('delete')}><Trash2 size={17} /></button>
               </div>
             ))}
@@ -341,8 +341,8 @@ export function AdminPage() {
           <h2 className="text-2xl font-black flex items-center gap-2">
             <FileUp className="text-aw-purple" />{t('uploadChapter')}
           </h2>
-          <form onSubmit={saveChapter} className="glass rounded-3xl p-6 mt-5 space-y-4">
-            <div className="grid md:grid-cols-4 gap-3">
+          <form onSubmit={saveChapter} className="glass rounded-3xl p-4 sm:p-6 mt-5 space-y-4">
+            <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
               <FancySelect value={chapterComicId} onChange={setChapterComicId} ariaLabel={t('comics')}
                 options={[{ value: '', label: `${t('comics')}…` }, ...sortedComics.map((c) => ({ value: c.id, label: c.title }))]} />
               <FancySelect value={chUnit} onChange={(v) => setChUnit(v as 'چپتر' | 'فصل')} ariaLabel="چپتر یا فصل"
@@ -466,7 +466,7 @@ export function OwnerPage() {
   return (
     <Gate ownerOnly>
       <div className="pt-8">
-        <h1 className="text-3xl md:text-4xl font-black flex items-center gap-3">
+        <h1 className="page-title flex items-center gap-3">
           <Crown className="text-amber-300" size={32} />{t('owner')} <span className="grad-text">AW</span>
         </h1>
 
@@ -507,8 +507,8 @@ export function OwnerPage() {
               {db.sections.map((s, i) => (
                 <div key={s.key} className="flex items-center gap-2 bg-aw-surface/60 rounded-2xl px-3.5 py-2.5">
                   <span className="flex-1 font-semibold text-sm">{lang === 'fa' ? s.titleFa : s.titleEn}</span>
-                  <button onClick={() => moveSection(i, -1)} className="p-1.5 hover:text-aw-purple" aria-label={t('moveUp')}><ArrowUp size={15} /></button>
-                  <button onClick={() => moveSection(i, 1)} className="p-1.5 hover:text-aw-purple" aria-label={t('moveDown')}><ArrowDown size={15} /></button>
+                  <button onClick={() => moveSection(i, -1)} className="grid place-items-center min-w-10 min-h-10 hover:text-aw-purple" aria-label={t('moveUp')}><ArrowUp size={15} /></button>
+                  <button onClick={() => moveSection(i, 1)} className="grid place-items-center min-w-10 min-h-10 hover:text-aw-purple" aria-label={t('moveDown')}><ArrowDown size={15} /></button>
                   <button
                     onClick={() => update((d) => ({
                       ...d,
