@@ -151,9 +151,9 @@ export function ComicCard({ comic, compact = false }: { comic: Comic; compact?: 
         <button
           onClick={() => toggleLibrary(comic.id)}
           aria-label={t(inLib ? 'inLibrary' : 'addLibrary')}
-          className={`absolute bottom-[4.6rem] end-2 grid place-items-center min-w-10 min-h-10 rounded-full backdrop-blur border transition ${
+          className={`absolute top-2 start-2 grid place-items-center min-w-10 min-h-10 rounded-full backdrop-blur border transition ${
             inLib ? 'grad-btn text-white border-transparent' : 'bg-black/55 text-white/85 border-white/20 lg:opacity-0 lg:group-hover:opacity-100'
-          } ${compact ? 'bottom-2' : ''}`}
+          }`}
         >
           <Bookmark size={14} className={inLib ? 'fill-white' : ''} />
         </button>
