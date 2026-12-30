@@ -30,7 +30,7 @@ function GenreDropdown({ genres, toggleGenre, clear, lang, label, allLabel }: {
         <span className="truncate">{summary}</span>
         <span className={`shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>▾</span>
       </button>
-      <div className={`absolute z-40 top-full mt-2 inset-x-0 glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-80 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
+      <div className={`absolute z-50 top-full mt-2 inset-x-0 bg-aw-surface border border-aw-purple/30 rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-80 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
         <button type="button" onClick={() => { clear(); setOpen(false); }}
           className={`w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${genres.length === 0 ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
           {allLabel}
