@@ -609,7 +609,14 @@ export function ProfilePage() {
     <div className="pt-6 sm:pt-8 max-w-4xl mx-auto w-full">
       <div className="glass rounded-[2rem] overflow-hidden shadow-card">
         {profile.bannerUrl
-          ? <img src={profile.bannerUrl} alt="" className="w-full h-32 sm:h-44 object-cover" />
+          ? (
+            <div className="relative group" title={lang === 'fa' ? 'سایز پیشنهادی بنر: ۱۲۰۰×۴۰۰ پیکسل' : 'Recommended banner size: 1200×400 px'}>
+              <img src={profile.bannerUrl} alt="" className="w-full h-32 sm:h-44 object-cover" />
+              <span className="absolute bottom-2 end-2 text-[11px] font-black px-2.5 py-1 rounded-full bg-black/70 text-white opacity-0 group-hover:opacity-100 transition pointer-events-none">
+                {lang === 'fa' ? 'سایز بنر: ۱۲۰۰×۴۰۰' : 'Banner size: 1200×400'}
+              </span>
+            </div>
+          )
           : <div className="h-20 sm:h-28" style={{ background: `linear-gradient(120deg, hsl(${profile.avatarHue} 80% 30%), #181329 60%, hsl(${(profile.avatarHue + 70) % 360} 80% 32%))` }} />}
         <div className="px-5 sm:px-7 pb-5 sm:pb-7">
           <div className="flex items-start gap-4">
@@ -927,7 +934,19 @@ export function SettingsPage() {
             onCancel={() => setCrop(null)}
             onConfirm={(dataUrl) => { void saveProfile({ [crop.kind]: dataUrl }); setCrop(null); }} />
         )}
-        {user.bannerUrl && <img src={user.bannerUrl} alt="" className="w-full h-28 object-cover rounded-2xl" />}
+        <p className="text-xs text-aw-muted">
+          {lang === 'fa'
+            ? 'سایز پیشنهادی بنر: ۱۲۰۰×۴۰۰ پیکسل (نسبت ۳ به ۱) تا قشنگ و بدون برش دیده شود.'
+            : 'Recommended banner size: 1200×400 px (3:1) for a clean, uncropped look.'}
+        </p>
+        {user.bannerUrl && (
+          <div className="relative group" title={lang === 'fa' ? 'سایز پیشنهادی بنر: ۱۲۰۰×۴۰۰ پیکسل' : 'Recommended banner size: 1200×400 px'}>
+            <img src={user.bannerUrl} alt="" className="w-full h-28 object-cover rounded-2xl" />
+            <span className="absolute bottom-2 end-2 text-[11px] font-black px-2.5 py-1 rounded-full bg-black/70 text-white opacity-0 group-hover:opacity-100 transition pointer-events-none">
+              {lang === 'fa' ? 'سایز بنر: ۱۲۰۰×۴۰۰' : 'Banner size: 1200×400'}
+            </span>
+          </div>
+        )}
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm font-bold text-aw-muted">{t('privacy')}</span>
           <button className={`chip min-h-11 ${user.isPublic !== false ? 'active' : ''}`}
