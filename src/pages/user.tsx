@@ -746,7 +746,7 @@ export function ProfilePage() {
 
 export function SettingsPage() {
   const { t, lang, setLang } = useI18n();
-  const { user, update, demo, demoLoginAs, prefs, setPrefs, resetDemo, saveProfile } = useStore();
+  const { user, update, demo, demoLoginAs, prefs, setPrefs, resetDemo, saveProfile, deleteProfile } = useStore();
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [saved, setSaved] = useState(false);
@@ -885,6 +885,26 @@ export function SettingsPage() {
             }} />
           {t('newChapterAlerts')}
         </label>
+      </section>
+
+      <section className="glass rounded-3xl p-6 space-y-3 border-rose-500/40">
+        <h2 className="font-black text-lg text-rose-300">{lang === 'fa' ? 'حذف پروفایل' : 'Delete profile'}</h2>
+        <p className="text-sm text-aw-muted">{lang === 'fa'
+          ? 'با حذف پروفایل، کتابخانه، پیشرفت خواندن، کالکشن‌ها و همه‌ی داده‌هایت برای همیشه پاک می‌شود و قابل برگشت نیست.'
+          : 'Deleting your profile permanently removes your library, reading progress, collections and all your data. This cannot be undone.'}</p>
+        <button className="chip !px-5 !py-2.5 !text-rose-300 !border-rose-400/50 font-black"
+          onClick={async () => {
+            const typed = prompt(lang === 'fa'
+              ? `برای تأیید، یوزرنیمت (${user.username}) را بنویس:`
+              : `Type your username (${user.username}) to confirm:`);
+            if (typed !== user.username) return;
+            const ok = await deleteProfile();
+            if (!ok) alert(lang === 'fa'
+              ? 'حذف انجام نشد؛ اول مایگریشن 0003 را در سوپابیس اجرا کن.'
+              : 'Delete failed; run migration 0003 in Supabase first.');
+          }}>
+          {lang === 'fa' ? '🗑 حذف پروفایل من' : '🗑 Delete my profile'}
+        </button>
       </section>
 
       {demo && (
