@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Bell, BookOpen, Bookmark, ChartColumn, CheckCheck, Crown, Globe, Heart, LayoutGrid, Library, List, Lock, Plus, Share2, ShieldCheck, SlidersHorizontal, Trash2, UserPen } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
@@ -611,12 +611,12 @@ export function ProfilePage() {
         {profile.bannerUrl
           ? <img src={profile.bannerUrl} alt="" className="w-full h-32 sm:h-44 object-cover" />
           : <div className="h-20 sm:h-28" style={{ background: `linear-gradient(120deg, hsl(${profile.avatarHue} 80% 30%), #181329 60%, hsl(${(profile.avatarHue + 70) % 360} 80% 32%))` }} />}
-        <div className="p-5 sm:p-7 -mt-10">
-          <div className="flex items-end gap-4">
-            <span className="rounded-full ring-4 ring-aw-bg2 shrink-0">
+        <div className="px-5 sm:px-7 pb-5 sm:pb-7">
+          <div className="flex items-start gap-4">
+            <span className="rounded-full ring-4 ring-aw-bg2 shrink-0 -mt-10 sm:-mt-12 relative z-10 bg-aw-bg2">
               <Avatar user={profile} size={84} />
             </span>
-            <div className="flex-1 min-w-0 pb-1">
+            <div className="flex-1 min-w-0 pt-3 sm:pt-4">
               <h1 className="text-2xl sm:text-3xl font-black flex items-center gap-2 truncate">
                 {profile.displayName}
                 {profile.role === 'owner' && <Crown className="text-amber-300 shrink-0" size={22} />}
@@ -625,7 +625,7 @@ export function ProfilePage() {
               <p className="text-xs text-aw-muted">{t('memberSince')} {year}</p>
             </div>
             {(profile.role === 'owner' || profile.role === 'admin') && (
-              <span className="shrink-0 text-[11px] font-black px-2.5 py-1 rounded-full grad-btn text-white">{t('proMember')}</span>
+              <span className="shrink-0 mt-4 text-[11px] font-black px-2.5 py-1 rounded-full grad-btn text-white">{t('proMember')}</span>
             )}
           </div>
           {profile.bio && <p className="mt-4 leading-relaxed">{profile.bio}</p>}
@@ -744,6 +744,89 @@ export function ProfilePage() {
   );
 }
 
+
+function ImageCropper({ src, kind, lang, onCancel, onConfirm }: {
+  src: string; kind: 'avatarUrl' | 'bannerUrl'; lang: string;
+  onCancel: () => void; onConfirm: (dataUrl: string) => void;
+}) {
+  const isAvatar = kind === 'avatarUrl';
+  const aspect = isAvatar ? 1 : 3;
+  const frameW = isAvatar ? 260 : 340;
+  const frameH = frameW / aspect;
+  const [zoom, setZoom] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [nat, setNat] = useState({ w: 0, h: 0 });
+  const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+  const baseScale = nat.w ? Math.max(frameW / nat.w, frameH / nat.h) : 1;
+  const scale = baseScale * zoom;
+  const dispW = nat.w * scale, dispH = nat.h * scale;
+  const clamp = (x: number, y: number, z = zoom) => {
+    const sc = baseScale * z;
+    const mx = Math.max(0, (nat.w * sc - frameW) / 2);
+    const my = Math.max(0, (nat.h * sc - frameH) / 2);
+    return { x: Math.min(mx, Math.max(-mx, x)), y: Math.min(my, Math.max(-my, y)) };
+  };
+  const confirm = () => {
+    const outW = isAvatar ? 512 : 1200, outH = isAvatar ? 512 : 400;
+    const canvas = document.createElement('canvas');
+    canvas.width = outW; canvas.height = outH;
+    const ctx = canvas.getContext('2d'); if (!ctx) return;
+    const img = new Image();
+    img.onload = () => {
+      const srcW = frameW / scale, srcH = frameH / scale;
+      const srcX = nat.w / 2 - srcW / 2 - pos.x / scale;
+      const srcY = nat.h / 2 - srcH / 2 - pos.y / scale;
+      ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, outW, outH);
+      onConfirm(canvas.toDataURL('image/webp', 0.88));
+    };
+    img.src = src;
+  };
+  return (
+    <div className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+      onClick={onCancel}>
+      <div className="glass rounded-[2rem] p-5 w-full max-w-md shadow-card" onClick={(e) => e.stopPropagation()}
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
+        <h3 className="font-black text-lg text-center">
+          {isAvatar
+            ? (lang === 'fa' ? 'تنظیم عکس پروفایل' : 'Adjust profile picture')
+            : (lang === 'fa' ? 'تنظیم بنر پروفایل' : 'Adjust profile banner')}
+        </h3>
+        <p className="text-xs text-aw-muted text-center mt-1">
+          {lang === 'fa' ? 'عکس را بکش تا داخل کادر درست قرار بگیرد' : 'Drag the image to position it inside the frame'}
+        </p>
+        <div className="relative mx-auto mt-4 overflow-hidden bg-black/60 touch-none select-none cursor-grab active:cursor-grabbing"
+          style={{ width: frameW, height: frameH, maxWidth: '100%', borderRadius: isAvatar ? '50%' : 16 }}
+          onPointerDown={(e) => { drag.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+          onPointerMove={(e) => { if (drag.current) setPos(clamp(drag.current.x + e.clientX - drag.current.px, drag.current.y + e.clientY - drag.current.py)); }}
+          onPointerUp={() => { drag.current = null; }}
+          onPointerCancel={() => { drag.current = null; }}>
+          <img src={src} alt="" draggable={false}
+            onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+            className="absolute pointer-events-none"
+            style={{ width: dispW || 'auto', height: dispH || 'auto', left: '50%', top: '50%',
+              transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px))` }} />
+          <div className="absolute inset-0 pointer-events-none border-2 border-aw-purple/80"
+            style={{ borderRadius: isAvatar ? '50%' : 16 }} />
+        </div>
+        <label className="flex items-center gap-3 mt-5 text-sm font-bold text-aw-muted">
+          {lang === 'fa' ? 'بزرگ‌نمایی' : 'Zoom'}
+          <input type="range" min={1} max={3} step={0.01} value={zoom} className="flex-1 accent-purple-500"
+            onChange={(e) => { const z = Number(e.target.value); setZoom(z); setPos((p) => clamp(p.x, p.y, z)); }} />
+        </label>
+        <div className="flex gap-2 mt-5">
+          <button onClick={confirm} disabled={!nat.w}
+            className="grad-btn text-white font-black flex-1 min-h-11 rounded-full shadow-glow disabled:opacity-50">
+            {lang === 'fa' ? 'تأیید و آپلود' : 'Confirm & upload'}
+          </button>
+          <button onClick={onCancel} className="chip !px-6 min-h-11 font-black">
+            {lang === 'fa' ? 'لغو' : 'Cancel'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { t, lang, setLang } = useI18n();
   const { user, update, demo, demoLoginAs, prefs, setPrefs, resetDemo, saveProfile, deleteProfile } = useStore();
@@ -753,6 +836,7 @@ export function SettingsPage() {
   const [accent, setAccent] = useState(localStorage.getItem('aw-accent') || '#a855f7');
   const [largeText, setLargeText] = useState(localStorage.getItem('aw-large-text') === '1');
   const [chapterAlerts, setChapterAlerts] = useState(localStorage.getItem('aw-chapter-alerts') !== '0');
+  const [crop, setCrop] = useState<{ kind: 'avatarUrl' | 'bannerUrl'; src: string } | null>(null);
 
   if (!user) return <RequireAuth><div /></RequireAuth>;
 
@@ -765,8 +849,9 @@ export function SettingsPage() {
     const file = e.target.files?.[0];
     if (!file || !file.type.startsWith('image/') || file.size > 2_500_000) return;
     const reader = new FileReader();
-    reader.onload = () => void saveProfile({ [kind]: String(reader.result) });
+    reader.onload = () => setCrop({ kind, src: String(reader.result) });
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const toggleGenre = (g: string) => {
@@ -797,7 +882,24 @@ export function SettingsPage() {
             {t('uploadBanner')}
             <input type="file" accept="image/*" className="hidden" onChange={uploadImage('bannerUrl')} />
           </label>
+          {user.avatarUrl && (
+            <button className="chip !px-4 min-h-11 !text-rose-300 !border-rose-400/40 font-bold"
+              onClick={() => { if (confirm(lang === 'fa' ? 'عکس پروفایل حذف شود؟' : 'Delete profile picture?')) void saveProfile({ avatarUrl: '' }); }}>
+              <Trash2 size={15} />{lang === 'fa' ? 'حذف عکس پروفایل' : 'Delete picture'}
+            </button>
+          )}
+          {user.bannerUrl && (
+            <button className="chip !px-4 min-h-11 !text-rose-300 !border-rose-400/40 font-bold"
+              onClick={() => { if (confirm(lang === 'fa' ? 'بنر پروفایل حذف شود؟' : 'Delete profile banner?')) void saveProfile({ bannerUrl: '' }); }}>
+              <Trash2 size={15} />{lang === 'fa' ? 'حذف بنر' : 'Delete banner'}
+            </button>
+          )}
         </div>
+        {crop && (
+          <ImageCropper src={crop.src} kind={crop.kind} lang={lang}
+            onCancel={() => setCrop(null)}
+            onConfirm={(dataUrl) => { void saveProfile({ [crop.kind]: dataUrl }); setCrop(null); }} />
+        )}
         {user.bannerUrl && <img src={user.bannerUrl} alt="" className="w-full h-28 object-cover rounded-2xl" />}
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm font-bold text-aw-muted">{t('privacy')}</span>
