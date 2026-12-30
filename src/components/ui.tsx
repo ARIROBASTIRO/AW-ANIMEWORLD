@@ -33,11 +33,11 @@ export function FancySelect({ value, onChange, options, className = '', ariaLabe
         <span className="truncate">{current?.label}</span>
         <span className={`shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>▾</span>
       </button>
-      <div className={`absolute z-40 top-full mt-2 inset-x-0 min-w-[10rem] glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-72 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
+      <div className={`absolute z-40 top-full mt-2 inset-x-0 min-w-[10rem] max-w-[calc(100vw-24px)] glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-72 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
         {options.map((o) => (
           <button key={o.value} type="button" role="option" aria-selected={value === o.value}
             onClick={() => { onChange(o.value); setOpen(false); }}
-            className={`w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${value === o.value ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
+            className={`w-full text-start px-4 min-h-11 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${value === o.value ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
             {o.label}
           </button>
         ))}
@@ -50,11 +50,11 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="Anime World home">
       <img src={AW_LOGO} alt="ANIME WORLD official mascot"
-        className="w-11 h-11 rounded-xl object-contain bg-black shadow-glow border border-aw-purple/40" />
+        className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-contain bg-black shadow-glow border border-aw-purple/40" />
       {!compact && (
         <span className="leading-none">
           <span className="block font-black tracking-wide text-[15px]">ANIME <span className="grad-text">WORLD</span></span>
-          <span className="block text-[9px] tracking-[.22em] text-aw-muted mt-0.5">ENTER YOUR NEXT WORLD</span>
+          <span className="hidden sm:block text-[9px] tracking-[.22em] text-aw-muted mt-0.5">ENTER YOUR NEXT WORLD</span>
         </span>
       )}
     </Link>
@@ -150,8 +150,8 @@ export function ComicCard({ comic, compact = false }: { comic: Comic; compact?: 
         <button
           onClick={() => toggleLibrary(comic.id)}
           aria-label={t(inLib ? 'inLibrary' : 'addLibrary')}
-          className={`absolute bottom-[4.6rem] end-2 p-2 rounded-full backdrop-blur border transition ${
-            inLib ? 'grad-btn text-white border-transparent' : 'bg-black/55 text-white/85 border-white/20 opacity-0 group-hover:opacity-100'
+          className={`absolute bottom-[4.6rem] end-2 grid place-items-center min-w-10 min-h-10 rounded-full backdrop-blur border transition ${
+            inLib ? 'grad-btn text-white border-transparent' : 'bg-black/55 text-white/85 border-white/20 lg:opacity-0 lg:group-hover:opacity-100'
           } ${compact ? 'bottom-2' : ''}`}
         >
           <Bookmark size={14} className={inLib ? 'fill-white' : ''} />
@@ -165,16 +165,16 @@ export function SectionRow({ title, comics, href }: { title: string; comics: Com
   const { t } = useI18n();
   if (!comics.length) return null;
   return (
-    <section className="mt-10">
+    <section className="mt-8 md:mt-10 min-w-0">
       <div className="flex items-end justify-between mb-4">
-        <h2 className="text-xl md:text-2xl font-black flex items-center gap-2">
+        <h2 className="section-title flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-6 rounded-full grad-btn inline-block" />{title}
         </h2>
         {href && <Link to={href} className="text-sm text-aw-purple hover:text-aw-pink transition font-semibold">{t('explore')} ←</Link>}
       </div>
       <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x">
         {comics.map((c) => (
-          <div key={c.id} className="w-[150px] md:w-[172px] shrink-0 snap-start"><ComicCard comic={c} /></div>
+          <div key={c.id} className="w-[clamp(128px,40vw,172px)] shrink-0 snap-start"><ComicCard comic={c} /></div>
         ))}
       </div>
     </section>
