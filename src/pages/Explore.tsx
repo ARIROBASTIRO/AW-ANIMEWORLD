@@ -67,32 +67,32 @@ export default function Explore({ fixedType, preset }: {
   ].filter(Boolean) as { key: string; label: string }[];
 
   return (
-    <div className="pt-8">
-      <h1 className="text-3xl md:text-4xl font-black">{heading} <span className="grad-text">AW</span></h1>
+    <div className="pt-5 sm:pt-8 min-w-0">
+      <h1 className="page-title">{heading} <span className="grad-text">AW</span></h1>
 
-      <div className="glass rounded-3xl p-4 mt-6 space-y-4">
-        <div className="flex flex-wrap gap-3 items-center">
-          <label className="flex items-center gap-2 flex-1 min-w-[220px] field !py-2.5">
+      <div className="glass rounded-3xl p-3 sm:p-4 mt-4 sm:mt-6 space-y-3 sm:space-y-4">
+        <div className="grid grid-cols-2 lg:flex lg:flex-wrap gap-2.5 sm:gap-3 items-center">
+          <label className="col-span-2 lg:col-span-1 flex items-center gap-2 flex-1 min-w-0 field !py-2.5">
             <Search size={17} className="text-aw-muted shrink-0" />
             <input value={q} onChange={(e) => setParam('q', e.target.value)}
-              placeholder={t('searchHint')} className="bg-transparent flex-1 border-0" style={{ boxShadow: 'none' }} />
+              placeholder={t('searchHint')} className="bg-transparent flex-1 min-w-0 border-0 text-base sm:text-sm" style={{ boxShadow: 'none' }} />
           </label>
           {!fixedType && (
-            <FancySelect className="w-auto min-w-[9rem]" value={type} onChange={(v) => setParam('type', v)} ariaLabel={t('type')}
+            <FancySelect className="w-full lg:w-auto lg:min-w-[9rem]" value={type} onChange={(v) => setParam('type', v)} ariaLabel={t('type')}
               options={[{ value: '', label: `${t('type')}: ${t('all')}` }, { value: 'manhwa', label: t('manhwa') }, { value: 'manga', label: t('manga') }]} />
           )}
-          <FancySelect className="w-auto min-w-[9rem]" value={status} onChange={(v) => setParam('status', v)} ariaLabel={t('status')}
+          <FancySelect className="w-full lg:w-auto lg:min-w-[9rem]" value={status} onChange={(v) => setParam('status', v)} ariaLabel={t('status')}
             options={[{ value: '', label: `${t('status')}: ${t('all')}` }, { value: 'ongoing', label: t('ongoing') }, { value: 'completed', label: t('completed') }, { value: 'hiatus', label: t('hiatus') }]} />
-          <FancySelect className="w-auto min-w-[10rem]" value={sort} onChange={(v) => setParam('sort', v)} ariaLabel={t('sort')}
+          <FancySelect className="w-full lg:w-auto lg:min-w-[10rem]" value={sort} onChange={(v) => setParam('sort', v)} ariaLabel={t('sort')}
             options={[{ value: 'popular', label: t('mostPopular') }, { value: 'updated', label: t('recentlyUpdated') }, { value: 'newest', label: t('newest') }, { value: 'rated', label: t('highestRated') }, { value: 'alpha', label: t('alphabetical') }]} />
-          <div className="flex rounded-full border border-aw-purple/25 overflow-hidden">
+          <div className="flex justify-self-end rounded-full border border-aw-purple/25 overflow-hidden">
             <button onClick={() => setView('grid')} aria-label={t('grid')}
-              className={`p-2.5 ${view === 'grid' ? 'grad-btn text-white' : 'text-aw-muted'}`}><LayoutGrid size={16} /></button>
+              className={`grid place-items-center min-w-11 min-h-11 ${view === 'grid' ? 'grad-btn text-white' : 'text-aw-muted'}`}><LayoutGrid size={16} /></button>
             <button onClick={() => setView('list')} aria-label={t('list')}
-              className={`p-2.5 ${view === 'list' ? 'grad-btn text-white' : 'text-aw-muted'}`}><List size={16} /></button>
+              className={`grid place-items-center min-w-11 min-h-11 ${view === 'list' ? 'grad-btn text-white' : 'text-aw-muted'}`}><List size={16} /></button>
           </div>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1 snap-x">
           <button className={`chip ${genres.length === 0 ? 'active' : ''}`} onClick={() => setParam('genre', '')}>{t('all')}</button>
           {GENRES.map((g) => (
             <button key={g} className={`chip ${genres.includes(g) ? 'active' : ''}`} onClick={() => toggleGenre(g)}>
@@ -117,7 +117,7 @@ export default function Explore({ fixedType, preset }: {
       {pageItems.length === 0 ? (
         <div className="mt-6"><EmptyState title={t('noResults')} hint={t('noResultsHint')} /></div>
       ) : view === 'grid' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 mt-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4 mt-4">
           {pageItems.map((c) => <ComicCard key={c.id} comic={c} />)}
         </div>
       ) : (
@@ -139,7 +139,7 @@ export default function Explore({ fixedType, preset }: {
       )}
 
       {pages > 1 && (
-        <div className="flex justify-center gap-1.5 mt-10">
+        <div className="flex flex-wrap justify-center gap-1.5 mt-10">
           {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
             <button key={p} onClick={() => setPage(p)} className={`chip ${p === page ? 'active' : ''}`}>{p}</button>
           ))}
@@ -153,15 +153,15 @@ export function GenresPage() {
   const { t, lang } = useI18n();
   const { db } = useStore();
   return (
-    <div className="pt-8">
-      <h1 className="text-3xl md:text-4xl font-black">{t('genres')} <span className="grad-text">AW</span></h1>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+    <div className="pt-5 sm:pt-8">
+      <h1 className="page-title">{t('genres')} <span className="grad-text">AW</span></h1>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-6 sm:mt-8">
         {GENRES.map((g, i) => {
           const count = db.comics.filter((c) => c.published && c.genres.includes(g)).length;
           const hue = 250 + i * 9;
           return (
             <Link key={g} to={`/explore?genre=${encodeURIComponent(g)}`}
-              className="relative rounded-3xl p-6 overflow-hidden card-hover shadow-card min-h-[120px] flex flex-col justify-end"
+              className="relative rounded-3xl p-4 sm:p-6 overflow-hidden card-hover shadow-card min-h-[104px] sm:min-h-[120px] flex flex-col justify-end"
               style={{ background: `linear-gradient(150deg, hsl(${hue} 80% 30%), hsl(${(hue + 55) % 360} 75% 16%))` }}>
               <span className="absolute -top-4 -end-2 text-7xl font-black text-white/10 select-none">{(lang === 'fa' ? GENRE_FA[g] : g).slice(0, 1)}</span>
               <span className="font-black text-lg relative">{lang === 'fa' ? GENRE_FA[g] : g}</span>
