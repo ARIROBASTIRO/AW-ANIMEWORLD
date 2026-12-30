@@ -7,7 +7,7 @@ import Explore, { GenresPage } from './pages/Explore';
 import ComicDetail from './pages/ComicDetail';
 import Reader from './pages/Reader';
 import {
-  AuthPage, CommunityPage, HistoryPage, LibraryPage,
+  AuthPage, CommunityPage, HistoryPage, LibraryPage, StatisticsPage,
   NotificationsPage, ProfilePage, SettingsPage,
 } from './pages/user';
 import { AdminPage, OwnerPage } from './pages/admin';
@@ -40,6 +40,7 @@ export default function App() {
         <Route path="/genres" element={<GenresPage />} />
         <Route path="/comic/:slug" element={<ComicDetail />} />
         <Route path="/library" element={<LibraryPage />} />
+        <Route path="/statistics" element={<StatisticsPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/profile/:username" element={<ProfilePage />} />
