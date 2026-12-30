@@ -120,8 +120,8 @@ export default function Reader() {
         {toolbar && (
           <motion.header initial={{ y: -56 }} animate={{ y: 0 }} exit={{ y: -56 }}
             className="backdrop-blur-xl bg-black/55 border-b border-aw-purple/20 z-20">
-            <div className="max-w-5xl mx-auto px-3 h-14 flex items-center gap-2">
-              <Link to={`/comic/${comic.slug}`} className="p-2 hover:text-aw-purple transition" aria-label={t('backToComic')}>
+            <div className="max-w-5xl mx-auto px-2 sm:px-3 min-h-14 py-1 flex items-center gap-1 sm:gap-2">
+              <Link to={`/comic/${comic.slug}`} className="grid place-items-center min-w-11 min-h-11 hover:text-aw-purple transition shrink-0" aria-label={t('backToComic')}>
                 <Home size={19} />
               </Link>
               <div className="flex-1 min-w-0 leading-tight">
@@ -130,16 +130,16 @@ export default function Reader() {
                   {t('chapter')} {chapter.number}{chapter.title ? ` — ${chapter.title}` : ''} · {page + 1}/{totalPages}
                 </div>
               </div>
-              <FancySelect className="w-auto min-w-[8rem] hidden sm:block" value={chapter.id} ariaLabel={t('chapters')}
+              <FancySelect className="w-auto min-w-[8rem] hidden md:block" value={chapter.id} ariaLabel={t('chapters')}
                 onChange={(v) => navigate(`/read/${comic.slug}/${v}`)}
                 options={chapters.map((c) => ({ value: c.id, label: `${t('chapter')} ${c.number}` }))} />
-              <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="p-2 hover:text-aw-purple" aria-label={t('zoomOut')}><ZoomOut size={18} /></button>
-              <button onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2)))} className="p-2 hover:text-aw-purple" aria-label={t('zoomIn')}><ZoomIn size={18} /></button>
+              <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="hidden sm:grid place-items-center min-w-11 min-h-11 hover:text-aw-purple" aria-label={t('zoomOut')}><ZoomOut size={18} /></button>
+              <button onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2)))} className="hidden sm:grid place-items-center min-w-11 min-h-11 hover:text-aw-purple" aria-label={t('zoomIn')}><ZoomIn size={18} /></button>
               <button onClick={() => {
                 if (document.fullscreenElement) void document.exitFullscreen();
                 else void document.documentElement.requestFullscreen().catch(() => {});
-              }} className="p-2 hover:text-aw-purple" aria-label={t('fullscreen')}><Maximize size={18} /></button>
-              <button onClick={() => setSettingsOpen((v) => !v)} className="p-2 hover:text-aw-purple" aria-label={t('readerSettings')}><Settings2 size={18} /></button>
+              }} className="grid place-items-center min-w-11 min-h-11 hover:text-aw-purple" aria-label={t('fullscreen')}><Maximize size={18} /></button>
+              <button onClick={() => setSettingsOpen((v) => !v)} className="grid place-items-center min-w-11 min-h-11 hover:text-aw-purple" aria-label={t('readerSettings')}><Settings2 size={18} /></button>
             </div>
             {prefs.showProgress && (
               <div className="h-1 bg-aw-surface">
@@ -153,8 +153,9 @@ export default function Reader() {
       {/* Settings panel */}
       <AnimatePresence>
         {settingsOpen && (
-          <motion.aside initial={{ x: 320, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 320, opacity: 0 }}
-            className="absolute top-16 end-3 z-30 w-72 glass rounded-3xl p-5 shadow-card space-y-4 text-sm">
+          <motion.aside initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+            className="absolute z-30 glass shadow-card space-y-4 text-sm inset-x-3 bottom-3 rounded-3xl p-5 max-h-[78dvh] overflow-y-auto sm:inset-x-auto sm:bottom-auto sm:top-16 sm:end-3 sm:w-72"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)' }}>
             <div className="flex items-center justify-between">
               <b>{t('readerSettings')}</b>
               <button onClick={() => setSettingsOpen(false)} aria-label="Close"><X size={17} /></button>
@@ -210,7 +211,7 @@ export default function Reader() {
       {prefs.mode === 'vertical' ? (
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto"
           onClick={() => setToolbar((v) => !v)}>
-          <div className="mx-auto py-4 px-2" style={{ maxWidth: 860 * zoom }}>
+          <div className="mx-auto py-2 sm:py-4 px-0 sm:px-2" style={{ maxWidth: 860 * zoom }}>
             {chapter.pages.map((p) => pageEl(p.url, p.id))}
             <ChapterEnd comicSlug={comic.slug} prev={prev} next={next} onComplete={markCompleted} />
           </div>
@@ -251,9 +252,9 @@ export default function Reader() {
         {toolbar && (
           <motion.footer initial={{ y: 64 }} animate={{ y: 0 }} exit={{ y: 64 }}
             className="backdrop-blur-xl bg-black/55 border-t border-aw-purple/20 z-20">
-            <div className="max-w-5xl mx-auto px-3 py-3 flex items-center gap-2">
+            <div className="max-w-5xl mx-auto px-2 sm:px-3 py-2.5 flex items-center gap-1.5 sm:gap-2" style={{paddingBottom:'calc(env(safe-area-inset-bottom) + 10px)'}}>
               {prev ? (
-                <Link to={`/read/${comic.slug}/${prev.id}`} className="glass font-bold px-4 py-2.5 rounded-full flex items-center gap-1.5 text-sm">
+                <Link to={`/read/${comic.slug}/${prev.id}`} className="glass font-bold px-3 sm:px-4 min-h-11 py-2.5 rounded-full flex items-center gap-1.5 text-sm">
                   <ArrowRight size={15} />{t('prevChapter')}
                 </Link>
               ) : <span className="w-28" />}
@@ -265,7 +266,7 @@ export default function Reader() {
                 <Flag size={14} /><span className="hidden sm:inline">{reported ? t('reportSent') : t('report')}</span>
               </button>
               {next ? (
-                <Link to={`/read/${comic.slug}/${next.id}`} className="grad-btn text-white font-black px-4 py-2.5 rounded-full flex items-center gap-1.5 text-sm shadow-glow">
+                <Link to={`/read/${comic.slug}/${next.id}`} className="grad-btn text-white font-black px-3 sm:px-4 min-h-11 py-2.5 rounded-full flex items-center gap-1.5 text-sm shadow-glow">
                   {t('nextChapter')}<ArrowLeft size={15} />
                 </Link>
               ) : (
