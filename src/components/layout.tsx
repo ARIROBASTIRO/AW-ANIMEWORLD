@@ -130,6 +130,10 @@ export function Layout() {
 
   useEffect(() => { setMenuOpen(false); setUserMenu(false); }, [location.pathname]);
   useEffect(() => {
+    document.body.style.overflow = menuOpen || searchOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [menuOpen, searchOpen]);
+  useEffect(() => {
     if (!userMenu) return;
     const close = (e: Event) => {
       if (!userMenuRef.current?.contains(e.target as Node)) setUserMenu(false);
