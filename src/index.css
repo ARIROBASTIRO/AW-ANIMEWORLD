@@ -58,7 +58,7 @@ select.field option { background: #181329; }
   border: 1px solid rgba(168,85,247,.35); outline: none; appearance: none;
   background: rgba(24,19,41,.7); background-clip: padding-box; overflow: hidden;
   transform: translateZ(0); backface-visibility: hidden;
-  color: #d9d2ea; transition: all .18s; cursor: pointer; white-space: nowrap;
+  color: #d9d2ea; transition: transform .22s cubic-bezier(.22,1,.36,1), background-color .22s, border-color .22s, color .22s, box-shadow .22s; cursor: pointer; white-space: nowrap;
 }
 .chip:hover { border-color: rgba(168,85,247,.7); color: #fff; }
 .chip:focus-visible { border-color: #a855f7; box-shadow: 0 0 0 2px rgba(168,85,247,.45); }
@@ -66,7 +66,7 @@ select.field option { background: #181329; }
   background: linear-gradient(92deg,#8b5cf6,#ec4899); background-clip: padding-box; color: #fff;
   border: 1px solid rgba(236,72,153,.85);
 }
-.card-hover { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+.card-hover { transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s; will-change: transform; backface-visibility: hidden; }
 .card-hover:hover { transform: translateY(-6px) scale(1.015); box-shadow: 0 18px 44px rgba(0,0,0,.55), 0 0 0 1px rgba(168,85,247,.35); }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .skeleton {
@@ -82,7 +82,7 @@ select.field option { background: #181329; }
 
 /* Site-wide button motion: lift + glow on hover, press on click */
 button, a.grad-btn, a.glass, .chip {
-  transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, background-color .2s, border-color .2s, color .2s;
+  transition: transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s, background-color .22s, border-color .22s, color .22s; will-change: transform; -webkit-tap-highlight-color: transparent;
 }
 button:not(:disabled):hover, a.grad-btn:hover, a.glass:hover {
   transform: translateY(-2px) scale(1.02);
@@ -126,3 +126,15 @@ input:focus, select:focus, textarea:focus { outline: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   button:hover, a:hover, .chip:hover { transform: none !important; }
 }
+
+/* 60fps smoothness: GPU-composited motion everywhere */
+html { scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+img { transform: translateZ(0); }
+.glass, header, .bottom-nav { transform: translateZ(0); }
+@media (max-width: 1023px) {
+  .glass { backdrop-filter: blur(6px); }
+  header, .bottom-nav { backdrop-filter: blur(10px); }
+}
+@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+main > * { animation: pageIn .38s cubic-bezier(.22,1,.36,1) both; }
