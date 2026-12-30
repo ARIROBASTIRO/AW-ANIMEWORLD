@@ -110,7 +110,7 @@ export default function Explore({ fixedType, preset }: {
     <div className="pt-5 sm:pt-8 min-w-0">
       <h1 className="page-title">{heading} <span className="grad-text">AW</span></h1>
 
-      <div className="glass rounded-3xl p-3 sm:p-4 mt-4 sm:mt-6 space-y-3 sm:space-y-4">
+      <div className="glass rounded-3xl p-3 sm:p-4 mt-4 sm:mt-6 space-y-3 sm:space-y-4 relative z-30">
         <div className="grid grid-cols-2 lg:flex lg:flex-wrap gap-2.5 sm:gap-3 items-center">
           <label className="col-span-2 lg:col-span-1 flex items-center gap-2 flex-1 min-w-0 field !py-2.5">
             <Search size={17} className="text-aw-muted shrink-0" />
