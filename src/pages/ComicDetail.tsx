@@ -181,21 +181,21 @@ export default function ComicDetail() {
   };
 
   return (
-    <div className="pt-6">
+    <div className="pt-4 sm:pt-6 min-w-0">
       <div className="relative rounded-[2rem] overflow-hidden">
-        <Cover comic={comic} className="w-full h-56 md:h-72" />
+        <Cover comic={comic} className="w-full h-44 sm:h-56 md:h-72" />
         <div className="absolute inset-0 bg-gradient-to-t from-aw-bg via-aw-bg/40 to-transparent" />
       </div>
 
-      <div className="flex flex-col md:flex-row gap-6 -mt-24 md:-mt-32 relative px-2 md:px-6">
-        <Cover comic={comic} className="w-40 md:w-52 aspect-[2/3] rounded-3xl shadow-card shrink-0 border border-aw-purple/30" />
+      <div className="flex flex-col md:flex-row gap-4 sm:gap-6 -mt-20 sm:-mt-24 md:-mt-32 relative px-1 sm:px-2 md:px-6">
+        <Cover comic={comic} className="w-32 sm:w-40 md:w-52 aspect-[2/3] rounded-3xl shadow-card shrink-0 border border-aw-purple/30" />
         <div className="flex-1 pt-2 md:pt-36">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[11px] font-black tracking-[.2em] px-2.5 py-1 rounded-full grad-btn text-white uppercase">{comic.type}</span>
             <StatusBadge status={comic.status} />
             <span className="text-sm text-aw-muted flex items-center gap-1"><Eye size={14} />{fmtNum(comic.views)} {t('views')}</span>
           </div>
-          <h1 className="text-3xl md:text-4xl font-black mt-2">{title}</h1>
+          <h1 className="page-title mt-2">{title}</h1>
           {lang === 'fa' && <p className="text-aw-muted font-semibold">{comic.title}</p>}
           {comic.altTitles.length > 0 && <p className="text-sm text-aw-muted/80">{comic.altTitles.join(' · ')}</p>}
           <div className="flex items-center gap-2 mt-3">
@@ -223,7 +223,7 @@ export default function ComicDetail() {
             ))}
           </dl>
 
-          <div className="flex flex-wrap gap-2.5 mt-6">
+          <div className="flex flex-wrap gap-2.5 mt-6 [&>*]:min-h-11">
             {chapters.length > 0 && (
               <Link to={`/read/${comic.slug}/${(progressChapter || chapters[0]).id}`}
                 className="grad-btn text-white font-black px-6 py-3 rounded-full flex items-center gap-2 shadow-glow">
@@ -261,17 +261,17 @@ export default function ComicDetail() {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-[1fr_380px] gap-8 mt-12 px-1">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-8 mt-10 sm:mt-12 px-0 sm:px-1">
         <section>
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <h2 className="text-2xl font-black flex items-center gap-2">
+            <h2 className="section-title flex items-center gap-2">
               <span className="w-1.5 h-6 rounded-full grad-btn inline-block" />{t('chapters')} ({chapters.length})
             </h2>
             <div className="flex items-center gap-2">
-              <label className="flex items-center gap-1.5 field !w-auto !py-2">
+              <label className="flex items-center gap-1.5 field !w-auto !py-2 flex-1 sm:flex-none min-w-0">
                 <Search size={14} className="text-aw-muted" />
                 <input value={chQuery} onChange={(e) => setChQuery(e.target.value)}
-                  placeholder={t('searchChapters')} className="bg-transparent w-32 border-0 text-sm" style={{ boxShadow: 'none' }} />
+                  placeholder={t('searchChapters')} className="bg-transparent w-full sm:w-32 min-w-0 border-0 text-base sm:text-sm" style={{ boxShadow: 'none' }} />
               </label>
               <button onClick={() => setAsc((v) => !v)} className="chip !py-2">
                 {asc ? <ArrowUpNarrowWide size={14} /> : <ArrowDownWideNarrow size={14} />}
@@ -313,7 +313,7 @@ export default function ComicDetail() {
               <h2 className="text-2xl font-black flex items-center gap-2 mb-4">
                 <span className="w-1.5 h-6 rounded-full grad-btn inline-block" />{t('related')}
               </h2>
-              <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
                 {related.map((c) => <ComicCard key={c.id} comic={c} compact />)}
               </div>
             </section>
