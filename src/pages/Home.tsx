@@ -38,7 +38,7 @@ function Hero({ comics }: { comics: Comic[] }) {
             : comic.coverUrl ? (
               <>
                 <img src={comic.coverUrl} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60" />
-                <img src={comic.coverUrl} alt={comic.title} className="absolute inset-y-0 end-0 h-full w-auto max-w-[70%] sm:max-w-[55%] object-contain object-top opacity-90 sm:opacity-100" />
+                <img src={comic.coverUrl} alt={comic.title} className="absolute inset-0 w-full h-full object-cover object-top sm:inset-y-0 sm:end-0 sm:start-auto sm:w-auto sm:max-w-[55%] sm:object-contain" />
               </>
             ) : <Cover comic={comic} className="w-full h-full" />}
           <div className="absolute inset-0 bg-gradient-to-t from-aw-bg via-aw-bg/55 to-transparent" />
@@ -48,7 +48,7 @@ function Hero({ comics }: { comics: Comic[] }) {
         </motion.div>
       </AnimatePresence>
 
-      <div className="relative z-10 flex flex-col justify-end min-h-[min(78dvh,430px)] md:min-h-[480px] p-5 sm:p-6 md:p-10 max-w-2xl">
+      <div className="relative z-10 flex flex-col justify-end min-h-[min(78dvh,430px)] md:min-h-[480px] p-5 pb-20 sm:p-6 sm:pb-6 md:p-10 max-w-2xl">
         <motion.div key={comic.id + '-txt'} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
           <div className="flex items-center gap-2 mb-3">
             <span className="text-[11px] font-black tracking-[.2em] px-2.5 py-1 rounded-full grad-btn text-white uppercase">{comic.type}</span>
