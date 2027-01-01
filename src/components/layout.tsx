@@ -167,13 +167,11 @@ export function Layout() {
             <Logo />
             <button
               type="button"
-              className="lg:hidden absolute start-1 bottom-1 z-10 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-black/75 text-white shadow-lg backdrop-blur-md"
+              className="lg:hidden absolute inset-0 z-10 cursor-pointer"
               onClick={() => setMenuOpen((v) => !v)}
               aria-label="Menu"
               aria-expanded={menuOpen}
-            >
-              {menuOpen ? <X size={17} /> : <Menu size={17} />}
-            </button>
+            />
           </div>
           <nav className="hidden lg:flex items-center gap-1 ms-2">
             {NAV.map(({ to, key }) => (
