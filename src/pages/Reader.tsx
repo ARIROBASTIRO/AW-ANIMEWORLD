@@ -195,10 +195,10 @@ export default function Reader() {
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el || !totalPages) return;
+    const range = el.scrollHeight - el.clientHeight;
+    const value = range > 0 ? (el.scrollTop / range) * 100 : 0;
+    const clamped = Math.max(0, Math.min(100, value));
     if (!restoringRef.current) {
-      const range = el.scrollHeight - el.clientHeight;
-      const value = range > 0 ? (el.scrollTop / range) * 100 : 0;
-      const clamped = Math.max(0, Math.min(100, value));
       // Keep the numeric footer percentage tied to the exact scroll distance,
       // not to the current page index (which changes only after crossing pages).
       setLivePercent(Number(clamped.toFixed(1)));
