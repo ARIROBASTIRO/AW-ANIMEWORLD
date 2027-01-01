@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
-import { Avatar, Cover, Logo } from './ui';
+import { AnchoredDropdown, Avatar, Cover, Logo } from './ui';
 
 const NAV = [
   { to: '/', key: 'home', icon: Home },
@@ -124,24 +124,16 @@ export function Layout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
-  const userMenuRef = useRef<HTMLDivElement>(null);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const unread = user ? db.notifications.filter((n) => n.userId === user.id && !n.read).length : 0;
+  const closeUserMenu = useCallback(() => setUserMenu(false), []);
 
   useEffect(() => { setMenuOpen(false); setUserMenu(false); }, [location.pathname]);
   useEffect(() => {
     document.body.style.overflow = menuOpen || searchOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [menuOpen, searchOpen]);
-  useEffect(() => {
-    if (!userMenu) return;
-    const close = (e: Event) => {
-      if (!userMenuRef.current?.contains(e.target as Node)) setUserMenu(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('touchstart', close);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); };
-  }, [userMenu]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearchOpen(true); }
@@ -197,35 +189,20 @@ export function Layout() {
                 <Bell size={20} />
                 {unread > 0 && <span className="absolute top-0.5 end-0.5 bg-aw-pink text-white text-[10px] font-bold rounded-full min-w-4 h-4 grid place-items-center px-0.5">{unread}</span>}
               </Link>
-              <div className="relative" ref={userMenuRef}>
-                <button onClick={() => setUserMenu((v) => !v)} aria-label={t('profile')}><Avatar user={user} /></button>
-                <AnimatePresence>
-                  {userMenu && (
-                    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
-                      className="absolute end-0 top-12 w-56 glass rounded-2xl p-2 shadow-card z-50">
-                      <div className="px-3 py-2 border-b border-aw-purple/15 mb-1">
-                        <div className="font-bold">{user.displayName}</div>
-                        <div className="text-xs text-aw-muted">@{user.username} · {user.role}</div>
-                      </div>
-                      {[
-                        { to: `/profile/${user.username}`, icon: UserIcon, label: t('profile') },
-                        { to: '/library', icon: Library, label: t('library') },
-                        { to: '/history', icon: BookOpen, label: t('history') },
-                        { to: '/settings', icon: Settings, label: t('settings') },
-                        ...(user.role === 'admin' || user.role === 'owner' || user.role === 'moderator'
-                          ? [{ to: '/admin', icon: Shield, label: t('admin') }] : []),
-                        ...(user.role === 'owner' ? [{ to: '/owner', icon: Crown, label: t('owner') }] : []),
-                      ].map(({ to, icon: Icon, label }) => (
-                        <Link key={to} to={to} className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-aw-surface text-sm font-semibold">
-                          <Icon size={16} className="text-aw-purple" />{label}
-                        </Link>
-                      ))}
-                      <button onClick={() => void logout()} className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-aw-surface text-sm font-semibold text-rose-300">
-                        <LogOut size={16} />{t('logout')}
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+              <div className="relative">
+                <button ref={userMenuTriggerRef} onClick={() => setUserMenu((v) => !v)} aria-label={t('profile')} aria-expanded={userMenu}><Avatar user={user} /></button>
+                <AnchoredDropdown open={userMenu} anchorRef={userMenuTriggerRef} onClose={closeUserMenu} panelWidth={224} minWidth={224} maxHeight={420} align="end" role="menu" ariaLabel={t('profile')}>
+                  <div className="px-3 py-2 border-b border-aw-purple/15 mb-1"><div className="font-bold">{user.displayName}</div><div className="text-xs text-aw-muted">@{user.username} · {user.role}</div></div>
+                  {[
+                    { to: `/profile/${user.username}`, icon: UserIcon, label: t('profile') },
+                    { to: '/library', icon: Library, label: t('library') },
+                    { to: '/history', icon: BookOpen, label: t('history') },
+                    { to: '/settings', icon: Settings, label: t('settings') },
+                    ...(user.role === 'admin' || user.role === 'owner' || user.role === 'moderator' ? [{ to: '/admin', icon: Shield, label: t('admin') }] : []),
+                    ...(user.role === 'owner' ? [{ to: '/owner', icon: Crown, label: t('owner') }] : []),
+                  ].map(({ to, icon: Icon, label }) => <Link key={to} to={to} role="menuitem" className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-aw-surface text-sm font-semibold"><Icon size={16} className="text-aw-purple" />{label}</Link>)}
+                  <button onClick={() => void logout()} role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-aw-surface text-sm font-semibold text-rose-300"><LogOut size={16} />{t('logout')}</button>
+                </AnchoredDropdown>
               </div>
             </>
           ) : (
