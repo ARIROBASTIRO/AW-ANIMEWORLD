@@ -270,7 +270,7 @@ export function AdminPage() {
           try {
             for (let i = 0; i < pages.length; i++) {
               const pg = pages[i];
-              const ext = (pg.name.match(/\\.([a-z0-9]+)$/i)?.[1] || 'webp').toLowerCase();
+              const ext = (pg.name.match(/\.([a-z0-9]+)$/i)?.[1] || 'webp').toLowerCase();
               const storagePath = `${comic.id}/${chapterId}/${String(i + 1).padStart(4, '0')}.${ext}`;
               const contentType = pg.blob.type || (ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
               const { error: uploadError } = await sb.storage.from('pages').upload(storagePath, pg.blob, { contentType, upsert: false });
