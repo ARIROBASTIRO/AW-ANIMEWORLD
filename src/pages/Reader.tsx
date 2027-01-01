@@ -25,6 +25,7 @@ export default function Reader() {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const lastSave = useRef(0);
+  const latestPositionRef = useRef<{ page: number; percent: number }>({ page: 0, percent: 0 });
   // Vertical-resume bookkeeping: which chapter's saved page was restored,
   // and whether we are still pinning the scroll position while images load.
   const restoredForRef = useRef<string | null>(null);
@@ -62,7 +63,7 @@ export default function Reader() {
   // Pin the vertical scroll position to a page until layout settles.
   // Images are lazy-loaded with unknown heights, so a single scroll on
   // mount lands in the wrong place as pages above load and grow.
-  const beginVerticalRestore = useCallback((pg: number) => {
+  const beginVerticalRestore = useCallback((pg: number, savedPercent?: number) => {
     restorePageRef.current = pg;
     restoringRef.current = true;
     let lastHeight = -1;
@@ -70,8 +71,13 @@ export default function Reader() {
     let tries = 0;
     const tick = () => {
       if (!restoringRef.current) return;
-      scrollToPage(restorePageRef.current);
       const el = scrollRef.current;
+      if (el && typeof savedPercent === 'number' && savedPercent > 0) {
+        const range = Math.max(0, el.scrollHeight - el.clientHeight);
+        el.scrollTo({ top: range * Math.min(100, Math.max(0, savedPercent)) / 100, behavior: 'auto' });
+      } else {
+        scrollToPage(restorePageRef.current);
+      }
       const img = pageRefs.current[restorePageRef.current]?.querySelector('img');
       const height = el ? el.scrollHeight : 0;
       if (height === lastHeight && (!img || img.complete)) stableChecks += 1;
@@ -108,6 +114,8 @@ export default function Reader() {
       : undefined;
     const saved = p ? Math.min(p.page, Math.max(0, chapter.pages.length - 1)) : 0;
     setPage(saved);
+    latestPositionRef.current = { page: saved, percent: p?.percent ?? 0 };
+    if (prefs.mode === 'vertical' && p && p.percent > 0) return beginVerticalRestore(saved, p.percent);
     if (prefs.mode === 'vertical' && saved > 0) return beginVerticalRestore(saved);
     if (prefs.mode === 'vertical') scrollRef.current?.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,16 +131,34 @@ export default function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prefs.mode]);
 
-  const persist = useCallback((pg: number) => {
+  const persist = useCallback((pg: number, exactPercent?: number, force = false) => {
     if (!comic || !chapter || !user) return;
     if (restoredForRef.current !== chapter.id) return;
     const now = Date.now();
-    if (now - lastSave.current < 800) return;
+    latestPositionRef.current = {
+      page: pg,
+      percent: exactPercent ?? (totalPages ? Math.round(((pg + 1) / totalPages) * 100) : 0),
+    };
+    if (!force && now - lastSave.current < 800) return;
     lastSave.current = now;
-    saveProgress(comic.id, chapter.id, pg, totalPages ? Math.round(((pg + 1) / totalPages) * 100) : 0);
+    saveProgress(comic.id, chapter.id, pg, latestPositionRef.current.percent);
   }, [comic, chapter, user, totalPages, saveProgress]);
 
   useEffect(() => { persist(page); }, [page, persist]);
+
+  // Save the latest exact vertical position when the tab is backgrounded,
+  // the browser navigates away, or the reader component unmounts.
+  useEffect(() => {
+    const saveLatest = () => persist(latestPositionRef.current.page, latestPositionRef.current.percent, true);
+    const onVisibility = () => { if (document.visibilityState === 'hidden') saveLatest(); };
+    window.addEventListener('pagehide', saveLatest);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      saveLatest();
+      window.removeEventListener('pagehide', saveLatest);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [persist]);
 
   const goNextChapter = useCallback(() => {
     if (next && comic) navigate(`/read/${comic.slug}/${next.id}`);
@@ -184,6 +210,8 @@ export default function Reader() {
       if (node && node.getBoundingClientRect().top <= threshold) pg = i;
       else if (node) break;
     }
+    latestPositionRef.current = { page: pg, percent: Number(clamped.toFixed(1)) };
+    persist(pg, clamped);
     if (pg !== page) setPage(pg);
   };
 

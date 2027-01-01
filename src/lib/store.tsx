@@ -456,13 +456,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       };
     });
     if (!demo && supabase) {
+      const alreadyInHistory = dbRef.current.history.some((h) => h.userId === user.id && h.chapterId === chapterId);
       void supabase.from('reading_progress').upsert({
         user_id: user.id, comic_id: comicId, chapter_id: chapterId, page, percent,
         updated_at: new Date().toISOString(),
       });
-      void supabase.from('reading_history').insert({
-        user_id: user.id, comic_id: comicId, chapter_id: chapterId,
-      });
+      if (!alreadyInHistory) {
+        void supabase.from('reading_history').insert({
+          user_id: user.id, comic_id: comicId, chapter_id: chapterId,
+        });
+      }
     }
   }, [user, update, demo]);
 
