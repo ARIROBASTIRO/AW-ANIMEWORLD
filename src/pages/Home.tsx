@@ -53,7 +53,7 @@ function Hero({ comics }: { comics: Comic[] }) {
       <div className="relative z-10 flex min-h-[410px] items-end px-4 pb-20 pt-8 sm:min-h-[440px] sm:px-7 sm:pb-8 md:min-h-[470px] md:px-10">
         <AnimatePresence mode="wait">
           <motion.div key={comic.id + '-txt'} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35 }}
-            className="w-full max-w-[ min(100%, 38rem)]">
+            className="w-full max-w-[38rem]">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="rounded-full grad-btn px-3 py-1 text-[10px] font-black uppercase tracking-[.16em] text-white">{comic.type}</span>
               <StatusBadge status={comic.status} />
