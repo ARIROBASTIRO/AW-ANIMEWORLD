@@ -1,51 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LayoutGrid, List, Search, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { GENRES, GENRE_FA, type Comic, type ComicStatus, type ComicType } from '../lib/types';
-import { ComicCard, Cover, EmptyState, FancySelect, StatusBadge } from '../components/ui';
+import { AnchoredDropdown, ComicCard, Cover, EmptyState, FancySelect, StatusBadge } from '../components/ui';
 
 const PAGE_SIZE = 24;
 
-function GenreDropdown({ genres, toggleGenre, clear, lang, label, allLabel }: {
-  genres: string[]; toggleGenre: (g: string) => void; clear: () => void;
-  lang: string; label: string; allLabel: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('touchstart', close);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); };
-  }, []);
-  const summary = genres.length === 0
-    ? `${label}: ${allLabel}`
-    : `${label}: ${genres.map((g) => (lang === 'fa' ? GENRE_FA[g] || g : g)).join('، ')}`;
-  return (
-    <div ref={ref} className="relative">
-      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="field w-full flex items-center justify-between gap-2 cursor-pointer">
-        <span className="truncate">{summary}</span>
-        <span className={`shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>▾</span>
-      </button>
-      <div className={`absolute z-50 top-full mt-2 inset-x-0 bg-aw-surface border border-aw-purple/30 rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-80 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
-        <button type="button" onClick={() => { clear(); setOpen(false); }}
-          className={`w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${genres.length === 0 ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
-          {allLabel}
-        </button>
-        <div className="grid grid-cols-2 gap-1 mt-1">
-          {GENRES.map((g) => (
-            <button key={g} type="button" role="option" aria-selected={genres.includes(g)} onClick={() => toggleGenre(g)}
-              className={`text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:scale-[1.03] hover:bg-aw-purple/25 hover:shadow-glow ${genres.includes(g) ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
-              {genres.includes(g) ? '✓ ' : ''}{lang === 'fa' ? GENRE_FA[g] : g}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+function GenreDropdown({genres,toggleGenre,clear,lang,label,allLabel}:{genres:string[];toggleGenre:(g:string)=>void;clear:()=>void;lang:string;label:string;allLabel:string}) {
+  const [open,setOpen]=useState(false);const triggerRef=useRef<HTMLButtonElement>(null);const close=useCallback(()=>setOpen(false),[]);
+  const summary=genres.length===0?`${label}: ${allLabel}`:`${label}: ${genres.map(g=>lang==='fa'?GENRE_FA[g]||g:g).join('، ')}`;
+  return <div className="relative">
+    <button ref={triggerRef} type="button" aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="field w-full flex items-center justify-between gap-2 cursor-pointer"><span className="truncate">{summary}</span><span className={'shrink-0 transition-transform duration-300 '+(open?'rotate-180':'')}>▾</span></button>
+    <AnchoredDropdown anchorRef={triggerRef} open={open} onClose={close} maxHeight={320} minWidth={160} role="listbox" ariaLabel={label} panelClassName="bg-aw-surface border border-aw-purple/30">
+      <button type="button" onClick={()=>{clear();setOpen(false);}} className={'w-full text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow '+(genres.length===0?'grad-btn text-white':'text-aw-muted hover:text-white')}>{allLabel}</button>
+      <div className="grid grid-cols-2 gap-1 mt-1">{GENRES.map(g=><button key={g} type="button" role="option" aria-selected={genres.includes(g)} onClick={()=>toggleGenre(g)} className={'text-start px-4 py-2.5 rounded-xl font-bold transition-all duration-200 hover:scale-[1.03] hover:bg-aw-purple/25 hover:shadow-glow '+(genres.includes(g)?'grad-btn text-white':'text-aw-muted hover:text-white')}>{genres.includes(g)?'✓ ':''}{lang==='fa'?GENRE_FA[g]:g}</button>)}</div>
+    </AnchoredDropdown>
+  </div>;
 }
 
 export default function Explore({ fixedType, preset }: {
