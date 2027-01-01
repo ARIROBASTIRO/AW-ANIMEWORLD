@@ -28,72 +28,91 @@ function Hero({ comics }: { comics: Comic[] }) {
   const desc = lang === 'fa' ? comic.descriptionFa : comic.description;
 
   return (
-    <section className="relative mt-4 rounded-[2rem] overflow-hidden shadow-card min-h-[min(78dvh,430px)] md:min-h-[480px]">
+    <section className="relative isolate mt-4 min-h-[410px] sm:min-h-[440px] md:min-h-[470px] overflow-hidden rounded-[1.75rem] sm:rounded-[2rem] border border-white/10 bg-[#100d1d] shadow-card">
       <AnimatePresence mode="wait">
         <motion.div key={comic.id} className="absolute inset-0"
-          initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-          transition={{ duration: 0.7 }}>
-          {comic.bannerUrl
-            ? <img src={comic.bannerUrl} alt="" className="w-full h-full object-cover object-top" />
-            : comic.coverUrl ? (
-              <>
-                <img src={comic.coverUrl} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60" />
-                <img src={comic.coverUrl} alt={comic.title} className="absolute inset-0 w-full h-full object-cover object-top sm:inset-y-0 sm:end-0 sm:start-auto sm:w-auto sm:max-w-[55%] sm:object-contain" />
-              </>
-            ) : <Cover comic={comic} className="w-full h-full" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-aw-bg via-aw-bg/55 to-transparent" />
+          initial={{ opacity: 0, scale: 1.025 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.65, ease: 'easeOut' }}>
+          {comic.bannerUrl ? (
+            <img src={comic.bannerUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover object-center" />
+          ) : comic.coverUrl ? (
+            <>
+              <img src={comic.coverUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl opacity-45" />
+              <img src={comic.coverUrl} alt="" aria-hidden className="absolute inset-y-0 end-0 h-full w-auto max-w-[72%] object-contain object-right sm:max-w-[58%]" />
+            </>
+          ) : (
+            <Cover comic={comic} className="absolute inset-0 h-full w-full" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#080710] via-[#080710]/65 to-[#080710]/10" />
           <div className="absolute inset-0" style={{ background: dir === 'rtl'
-            ? 'linear-gradient(to left, rgba(8,7,16,.88), transparent 65%)'
-            : 'linear-gradient(to right, rgba(8,7,16,.88), transparent 65%)' }} />
+            ? 'linear-gradient(to left, rgba(8,7,16,.92) 0%, rgba(8,7,16,.72) 42%, rgba(8,7,16,.08) 100%)'
+            : 'linear-gradient(to right, rgba(8,7,16,.92) 0%, rgba(8,7,16,.72) 42%, rgba(8,7,16,.08) 100%)' }} />
         </motion.div>
       </AnimatePresence>
 
-      <div className="relative z-10 flex flex-col justify-end min-h-[min(78dvh,430px)] md:min-h-[480px] p-5 pb-20 sm:p-6 sm:pb-6 md:p-10 max-w-2xl">
-        <motion.div key={comic.id + '-txt'} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <div className="flex items-center gap-2 mb-3">
-            <span className="text-[11px] font-black tracking-[.2em] px-2.5 py-1 rounded-full grad-btn text-white uppercase">{comic.type}</span>
-            <StatusBadge status={comic.status} />
-            {comic.rating > 0 && (
-              <span className="flex items-center gap-1 text-sm font-bold"><Star size={14} className="text-amber-300 fill-amber-300" />{comic.rating.toFixed(1)}</span>
-            )}
-            <span className="flex items-center gap-1 text-sm text-aw-muted"><Eye size={14} />{fmtNum(comic.views)}</span>
-          </div>
-          <h1 className="font-black leading-tight drop-shadow" style={{fontSize:'clamp(1.7rem,7vw,3rem)'}}>{title}</h1>
-          <p className="text-aw-muted mt-3 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-xl text-sm sm:text-base">{desc}</p>
-          <div className="mt-4"><GenreChips genres={comic.genres} /></div>
-          {latest && <p className="text-sm text-aw-cyan font-semibold mt-3">{t('lastChapter')}: {chapterUnitLabel(latest.unit, lang)} {latest.number}</p>}
-          <div className="flex flex-wrap gap-3 mt-6">
-            {latest && (
-              <Link to={`/read/${comic.slug}/${latest.id}`}
-                className="grad-btn text-white font-black px-6 py-3 rounded-full flex items-center gap-2 shadow-glow">
-                <Play size={18} className="fill-white" />{t('readNow')}
+      <div className="relative z-10 flex min-h-[410px] items-end px-4 pb-20 pt-8 sm:min-h-[440px] sm:px-7 sm:pb-8 md:min-h-[470px] md:px-10">
+        <AnimatePresence mode="wait">
+          <motion.div key={comic.id + '-txt'} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.35 }}
+            className="w-full max-w-[ min(100%, 38rem)]">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="rounded-full grad-btn px-3 py-1 text-[10px] font-black uppercase tracking-[.16em] text-white">{comic.type}</span>
+              <StatusBadge status={comic.status} />
+              {comic.rating > 0 && (
+                <span className="flex items-center gap-1 rounded-full bg-black/35 px-2 py-1 text-xs font-bold backdrop-blur-sm">
+                  <Star size={13} className="fill-amber-300 text-amber-300" />{comic.rating.toFixed(1)}
+                </span>
+              )}
+              <span className="flex items-center gap-1 rounded-full bg-black/30 px-2 py-1 text-xs text-white/75 backdrop-blur-sm">
+                <Eye size={13} />{fmtNum(comic.views)}
+              </span>
+            </div>
+
+            <h1 className="max-w-2xl text-balance text-3xl font-black leading-[1.18] drop-shadow-lg sm:text-4xl md:text-5xl">
+              {title}
+            </h1>
+            {desc && <p className="mt-3 line-clamp-2 max-w-xl text-sm leading-7 text-white/75 sm:text-base">{desc}</p>}
+            {comic.genres.length > 0 && <div className="mt-3 max-w-xl"><GenreChips genres={comic.genres} /></div>}
+            {latest && <p className="mt-3 text-xs font-bold text-aw-cyan sm:text-sm">{t('lastChapter')}: {chapterUnitLabel(latest.unit, lang)} {latest.number}</p>}
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:gap-3">
+              {latest && (
+                <Link to={`/read/${comic.slug}/${latest.id}`}
+                  className="grad-btn flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-sm font-black text-white shadow-glow sm:px-6 sm:text-base">
+                  <Play size={17} className="fill-white" />{t('readNow')}
+                </Link>
+              )}
+              <Link to={`/comic/${comic.slug}`} className="glass flex min-h-11 items-center rounded-full px-5 py-2.5 text-sm font-bold transition hover:border-aw-purple/60 sm:text-base">
+                {t('details')}
               </Link>
-            )}
-            <Link to={`/comic/${comic.slug}`} className="glass font-bold px-6 py-3 rounded-full hover:border-aw-purple/60 transition">
-              {t('details')}
-            </Link>
-            {user && (
-              <button onClick={() => toggleLibrary(comic.id)}
-                className={`glass font-bold px-5 py-3 rounded-full flex items-center gap-2 transition ${inLib ? 'text-aw-pink border-aw-pink/50' : ''}`}>
-                <Bookmark size={17} className={inLib ? 'fill-aw-pink' : ''} />{t(inLib ? 'inLibrary' : 'addLibrary')}
-              </button>
-            )}
-          </div>
-        </motion.div>
+              {user && (
+                <button onClick={() => toggleLibrary(comic.id)} aria-pressed={!!inLib}
+                  className={`glass flex min-h-11 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition ${inLib ? 'border-aw-pink/50 text-aw-pink' : ''}`}>
+                  <Bookmark size={16} className={inLib ? 'fill-aw-pink' : ''} />{t(inLib ? 'inLibrary' : 'addLibrary')}
+                </button>
+              )}
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      <div className="absolute bottom-5 end-6 z-10 flex items-center gap-2">
-        <button aria-label="Previous" onClick={() => setIdx((idx - 1 + list.length) % list.length)}
-          className="glass rounded-full p-2 hover:border-aw-purple/60 transition"><ChevronRight size={17} /></button>
-        <div className="flex gap-1.5">
-          {list.map((c, i) => (
-            <button key={c.id} aria-label={`Slide ${i + 1}`} onClick={() => setIdx(i)}
-              className={`h-1.5 rounded-full transition-all ${i === idx ? 'w-7 grad-btn' : 'w-2.5 bg-white/30'}`} />
-          ))}
+      {list.length > 1 && (
+        <div className="absolute bottom-3 end-3 z-20 flex items-center gap-2 rounded-full border border-white/10 bg-black/45 px-2 py-1.5 shadow-lg backdrop-blur-md sm:bottom-5 sm:end-5">
+          <button aria-label="Previous featured title" onClick={() => setIdx((idx - 1 + list.length) % list.length)}
+            className="grid h-8 w-8 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white">
+            <ChevronRight size={17} />
+          </button>
+          <div className="flex items-center gap-1.5 px-1">
+            {list.map((c, i) => (
+              <button key={c.id} aria-label={`Slide ${i + 1}`} aria-current={i === idx ? 'true' : undefined} onClick={() => setIdx(i)}
+                className={`h-1.5 rounded-full transition-all ${i === idx ? 'w-6 grad-btn' : 'w-1.5 bg-white/40 hover:bg-white/70'}`} />
+            ))}
+          </div>
+          <button aria-label="Next featured title" onClick={() => setIdx((idx + 1) % list.length)}
+            className="grid h-8 w-8 place-items-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white">
+            <ChevronLeft size={17} />
+          </button>
         </div>
-        <button aria-label="Next" onClick={() => setIdx((idx + 1) % list.length)}
-          className="glass rounded-full p-2 hover:border-aw-purple/60 transition"><ChevronLeft size={17} /></button>
-      </div>
+      )}
     </section>
   );
 }
