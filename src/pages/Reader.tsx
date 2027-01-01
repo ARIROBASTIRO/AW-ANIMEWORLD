@@ -22,6 +22,7 @@ export default function Reader() {
   const [reported, setReported] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const progressBarRef = useRef<HTMLDivElement>(null);
   const lastSave = useRef(0);
   // Vertical-resume bookkeeping: which chapter's saved page was restored,
   // and whether we are still pinning the scroll position while images load.
@@ -78,12 +79,21 @@ export default function Reader() {
       tries += 1;
       // Done once heights stop changing, or give up after ~6s so the
       // reader never fights the user.
-      if (stableChecks >= 4 || tries > 50) { restoringRef.current = false; return; }
+      if (stableChecks >= 4 || tries > 50) {
+        const current = scrollRef.current;
+        if (current && progressBarRef.current) {
+          const range = current.scrollHeight - current.clientHeight;
+          const value = range > 0 ? (current.scrollTop / range) * 100 : percent;
+          progressBarRef.current.style.width = `${Math.max(0, Math.min(100, value))}%`;
+        }
+        restoringRef.current = false;
+        return;
+      }
       timer = window.setTimeout(tick, 120);
     };
     let timer = window.setTimeout(tick, 0);
     return () => { window.clearTimeout(timer); restoringRef.current = false; };
-  }, [scrollToPage]);
+  }, [scrollToPage, percent]);
 
   // Restore saved page for this chapter (once catalog/progress are loaded).
   useEffect(() => {
@@ -151,7 +161,13 @@ export default function Reader() {
   // Vertical mode: track scroll progress.
   const onScroll = () => {
     const el = scrollRef.current;
-    if (!el || !totalPages || restoringRef.current) return;
+    if (!el || !totalPages) return;
+    if (!restoringRef.current && progressBarRef.current) {
+      const range = el.scrollHeight - el.clientHeight;
+      const value = range > 0 ? (el.scrollTop / range) * 100 : percent;
+      progressBarRef.current.style.width = `${Math.max(0, Math.min(100, value))}%`;
+    }
+    if (restoringRef.current) return;
     // Current page = last page whose top has passed the upper third of
     // the viewport (accurate even when page heights differ).
     const threshold = el.getBoundingClientRect().top + el.clientHeight * 0.35;
@@ -240,7 +256,11 @@ export default function Reader() {
             </div>
             {prefs.showProgress && (
               <div className="h-1 bg-aw-surface">
-                <div className="h-full grad-btn transition-all" style={{ width: `${percent}%` }} />
+                <div
+                  ref={progressBarRef}
+                  className={`h-full grad-btn ${prefs.mode === 'page' ? 'transition-[width] duration-300 ease-out' : ''}`}
+                  style={{ width: prefs.mode === 'vertical' ? `${totalPages ? 100 / totalPages : 0}%` : `${percent}%` }}
+                />
               </div>
             )}
           </motion.header>
