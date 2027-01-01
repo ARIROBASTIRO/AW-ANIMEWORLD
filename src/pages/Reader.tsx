@@ -137,7 +137,11 @@ export default function Reader() {
     const now = Date.now();
     latestPositionRef.current = {
       page: pg,
-      percent: exactPercent ?? (totalPages ? Math.round(((pg + 1) / totalPages) * 100) : 0),
+      // In vertical mode keep the precise scroll percentage when page state
+      // changes; in page mode use the discrete page percentage.
+      percent: exactPercent ?? (prefs.mode === 'vertical'
+        ? latestPositionRef.current.percent
+        : (totalPages ? Math.round(((pg + 1) / totalPages) * 100) : 0)),
     };
     if (!force && now - lastSave.current < 800) return;
     lastSave.current = now;
