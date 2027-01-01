@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
-import { uid } from '../lib/types';
+import { chapterUnitLabel, uid } from '../lib/types';
 import { FancySelect, PageArt } from '../components/ui';
 
 export default function Reader() {
@@ -127,12 +127,12 @@ export default function Reader() {
               <div className="flex-1 min-w-0 leading-tight">
                 <div className="font-black truncate text-sm md:text-base">{title}</div>
                 <div className="text-[11px] text-aw-muted">
-                  {t('chapter')} {chapter.number}{chapter.title ? ` — ${chapter.title}` : ''} · {page + 1}/{totalPages}
+                  {chapterUnitLabel(chapter.unit, lang)} {chapter.number}{chapter.title ? ` — ${chapter.title}` : ''} · {page + 1}/{totalPages}
                 </div>
               </div>
               <FancySelect className="w-auto min-w-[8rem] hidden md:block" value={chapter.id} ariaLabel={t('chapters')}
                 onChange={(v) => navigate(`/read/${comic.slug}/${v}`)}
-                options={chapters.map((c) => ({ value: c.id, label: `${t('chapter')} ${c.number}` }))} />
+                options={chapters.map((c) => ({ value: c.id, label: `${chapterUnitLabel(c.unit, lang)} ${c.number}` }))} />
               <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))} className="hidden sm:grid place-items-center min-w-11 min-h-11 hover:text-aw-purple" aria-label={t('zoomOut')}><ZoomOut size={18} /></button>
               <button onClick={() => setZoom((z) => Math.min(2.4, +(z + 0.15).toFixed(2)))} className="hidden sm:grid place-items-center min-w-11 min-h-11 hover:text-aw-purple" aria-label={t('zoomIn')}><ZoomIn size={18} /></button>
               <button onClick={() => {

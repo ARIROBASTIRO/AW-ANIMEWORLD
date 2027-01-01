@@ -2,10 +2,10 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Re
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Eye, Star } from 'lucide-react';
+import { BookOpen, Eye, Star } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
-import { fmtNum, GENRE_FA, type Comic, type User } from '../lib/types';
+import { chapterUnitLabel, fmtNum, GENRE_FA, type Comic, type User } from '../lib/types';
 import { AW_LOGO } from '../assets/awLogo';
 
 export { AW_LOGO };
@@ -149,7 +149,7 @@ export function ComicCard({ comic, compact = false }: { comic: Comic; compact?: 
             <div className="font-bold text-sm leading-snug line-clamp-1 group-hover:text-aw-purple transition">{title}</div>
             <div className="flex items-center gap-2 text-[11px] text-aw-muted mt-1">
               <span className="uppercase font-semibold">{comic.type}</span>
-              {latest && <span>{t('chapter')} {latest.number}</span>}
+              {latest && <span>{chapterUnitLabel(latest.unit, lang)} {latest.number}</span>}
               <span className="flex items-center gap-0.5"><Eye size={11} />{fmtNum(comic.views)}</span>
             </div>
             <div className="text-[11px] text-aw-muted/80 line-clamp-1 mt-0.5">
@@ -185,10 +185,12 @@ export function SectionRow({ title, comics, href }: { title: string; comics: Com
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="glass rounded-3xl py-14 px-6 text-center">
-      <img src={AW_LOGO} alt="ANIME WORLD" className="w-24 h-24 rounded-3xl object-contain bg-black mx-auto mb-4 shadow-glow" />
-      <div className="font-bold text-lg">{title}</div>
-      {hint && <p className="text-aw-muted text-sm mt-1">{hint}</p>}
+    <div className="glass rounded-3xl relative overflow-hidden px-5 py-8 sm:px-7 sm:py-9 text-center">
+      <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-aw-purple/25 bg-aw-purple/10 text-aw-purple">
+        <BookOpen size={22} />
+      </span>
+      <div className="font-black text-base sm:text-lg">{title}</div>
+      {hint && <p className="text-aw-muted text-sm mt-1.5 max-w-md mx-auto leading-relaxed">{hint}</p>}
     </div>
   );
 }

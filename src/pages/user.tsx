@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { Bell, BookOpen, Bookmark, ChartColumn, CheckCheck, Crown, Globe, Heart, LayoutGrid, Library, List, Lock, Plus, Share2, ShieldCheck, SlidersHorizontal, Trash2, UserPen } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
-import { GENRES, GENRE_FA, uid, type LibraryStatus, type Role } from '../lib/types';
+import { chapterUnitLabel, GENRES, GENRE_FA, uid, type LibraryStatus, type Role } from '../lib/types';
 import { FancySelect, AW_LOGO, Avatar, ComicCard, Cover, EmptyState, Logo } from '../components/ui';
 import { CommentThread } from './ComicDetail';
 
@@ -481,7 +481,7 @@ export function StatisticsPage() {
                   <div className="min-w-0">
                     <div className="font-bold truncate">{lang === 'fa' ? c.titleFa : c.title}</div>
                     <div className="text-xs text-aw-muted">
-                      {ch ? `${t('chapter')} ${ch.number} · ` : ''}{new Date(h.at).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}
+                      {ch ? `${chapterUnitLabel(ch.unit, lang)} ${ch.number} · ` : ''}{new Date(h.at).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}
                     </div>
                   </div>
                 </Link>
@@ -526,7 +526,7 @@ export function HistoryPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-black truncate">{lang === 'fa' ? comic.titleFa : comic.title}</div>
                   <div className="text-sm text-aw-muted">
-                    {t('chapter')} {chapter.number} · {new Date(h.at).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}
+                    {chapterUnitLabel(chapter.unit, lang)} {chapter.number} · {new Date(h.at).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}
                   </div>
                   {prog && prog.chapterId === chapter.id && (
                     <div className="h-1.5 rounded-full bg-aw-surface mt-2 overflow-hidden max-w-xs">
@@ -676,12 +676,23 @@ export function ProfilePage() {
         </div>
       ) : (
         <>
-          <section className="mt-10">
-            <h2 className="text-xl sm:text-2xl font-black">{t('personalLibrary')}</h2>
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-4 pb-1">
+          <section className="mt-10 glass rounded-[2rem] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-aw-purple/25 bg-aw-purple/10 text-aw-purple">
+                  <Library size={21} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-xl sm:text-2xl font-black truncate">{t('personalLibrary')}</h2>
+                  <p className="text-xs text-aw-muted mt-0.5">{entries.length} · {t('totalInLibrary')}</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-aw-purple/15 text-aw-purple text-sm font-black px-3 py-1.5">{entries.length}</span>
+            </div>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar mt-4 pb-1 p-1 rounded-2xl bg-aw-bg2/50">
               {STATUS_TABS.map(({ key, labelKey }) => (
                 <button key={key} onClick={() => setTab(key)}
-                  className={`chip !px-4 min-h-11 ${tab === key ? 'active' : ''}`}>
+                  className={`chip !px-4 min-h-11 shrink-0 ${tab === key ? 'active' : ''}`}>
                   {t(labelKey as never)} · {entries.filter((e) => e.status === key).length}
                 </button>
               ))}
@@ -694,10 +705,10 @@ export function ProfilePage() {
                 ))}
               </div>
             ) : (
-              <div className="mt-6 text-center">
+              <div className="mt-5 text-center">
                 <EmptyState title={t('emptyLibrary')} hint={t('emptyLibraryHint')} />
                 {isSelf && (
-                  <Link to="/explore" className="inline-block mt-5 grad-btn text-white font-black px-7 min-h-11 py-3 rounded-full shadow-glow">
+                  <Link to="/explore" className="inline-flex mt-4 grad-btn text-white font-black px-7 min-h-11 py-3 rounded-full shadow-glow">
                     {t('explore')}
                   </Link>
                 )}

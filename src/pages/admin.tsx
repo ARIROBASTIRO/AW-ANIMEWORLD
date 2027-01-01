@@ -8,8 +8,8 @@ import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 import {
-  fmtNum, GENRES, GENRE_FA, slugify, uid,
-  type Chapter, type Comic, type ComicStatus, type ComicType, type Role,
+  chapterUnitLabel, fmtNum, GENRES, GENRE_FA, slugify, uid,
+  type Chapter, type ChapterUnit, type Comic, type ComicStatus, type ComicType, type Role,
 } from '../lib/types';
 import JSZip from 'jszip';
 import { Avatar, Cover, EmptyState, FancySelect, PageArt } from '../components/ui';
@@ -61,9 +61,9 @@ export function AdminPage() {
   const { db, user, update, notify, demo } = useStore();
   const [editing, setEditing] = useState<Comic | null>(null);
   const [chapterComicId, setChapterComicId] = useState('');
-  const [chNumber, setChNumber] = useState(1);
+  const [chNumber, setChNumber] = useState('1');
   const [chTitle, setChTitle] = useState('');
-  const [chUnit, setChUnit] = useState<'چپتر' | 'فصل'>('چپتر');
+  const [chUnit, setChUnit] = useState<ChapterUnit>('chapter');
   const [chPublished, setChPublished] = useState(true);
   const [pages, setPages] = useState<{ id: string; url: string; name: string; blob: Blob }[]>([]);
   const [dragOver, setDragOver] = useState(false);
@@ -76,7 +76,7 @@ export function AdminPage() {
   // Chapter management (delete): fetched straight from Supabase so drafts and
   // empty chapters show too, not only the published ones the store loads.
   type AdminChapter = {
-    id: string; comicId: string; comicTitle: string; number: number;
+    id: string; comicId: string; comicTitle: string; unit: ChapterUnit; number: number;
     title: string; published: boolean; pageCount: number; createdAt: string;
   };
   const [adminChapters, setAdminChapters] = useState<AdminChapter[] | null>(null);
@@ -91,7 +91,7 @@ export function AdminPage() {
     if (demo || !supabase) return;
     setLoadingChapters(true);
     const { data, error } = await supabase.from('chapters')
-      .select('id, comic_id, number, title, published, created_at, comics(title, title_fa), chapter_pages(count)')
+      .select('id, comic_id, unit, number, title, published, created_at, comics(title, title_fa), chapter_pages(count)')
       .order('number', { ascending: false });
     setLoadingChapters(false);
     if (error) {
@@ -102,6 +102,7 @@ export function AdminPage() {
     setAdminChapters(((data || []) as any[]).map((ch) => ({
       id: ch.id, comicId: ch.comic_id,
       comicTitle: ch.comics?.title_fa || ch.comics?.title || '—',
+      unit: ch.unit === 'chapter' ? 'chapter' : 'season',
       number: Number(ch.number), title: ch.title || '',
       published: !!ch.published,
       pageCount: ch.chapter_pages?.[0]?.count ?? 0,
@@ -116,7 +117,7 @@ export function AdminPage() {
         id: c.id, comicId: c.comicId,
         comicTitle: db.comics.find((x) => x.id === c.comicId)?.titleFa
           || db.comics.find((x) => x.id === c.comicId)?.title || '—',
-        number: c.number, title: c.title, published: c.published,
+        unit: c.unit || 'season', number: c.number, title: c.title, published: c.published,
         pageCount: c.pages.length, createdAt: c.createdAt,
       }))
     : adminChapters
@@ -246,9 +247,16 @@ export function AdminPage() {
 
   const saveChapter = async (e: FormEvent) => {
     e.preventDefault();
+    const numberText = chNumber.trim().replace(',', '.');
+    const number = Number(numberText);
+    if (!numberText || !Number.isFinite(number) || number < 0) {
+      setMsgError(true);
+      setMsg('شماره‌ی چپتر معتبر نیست / Enter a valid chapter number.');
+      return;
+    }
     const comic = db.comics.find((c) => c.id === chapterComicId) || sortedComics[0];
     if (!comic || !pages.length || savingChapter) return;
-    const title = chTitle.trim() ? `${chUnit} ${chNumber} — ${chTitle.trim()}` : `${chUnit} ${chNumber}`;
+    const title = chTitle.trim();
     setSavingChapter(true); setMsg(''); setMsgError(false);
     try {
       let chapterId = uid();
@@ -258,7 +266,7 @@ export function AdminPage() {
         // Insert the chapter unpublished first; publish only after every page
         // is confirmed saved, so a failure never leaves a published-empty chapter.
         const { data, error } = await sb.from('chapters')
-          .insert({ comic_id: comic.id, number: chNumber, title, published: false })
+          .insert({ comic_id: comic.id, unit: chUnit, number, title, published: false })
           .select('id').single();
         if (error || !data) throw new Error(error?.message || 'chapter insert failed');
         chapterId = data.id;
@@ -305,7 +313,7 @@ export function AdminPage() {
         }
       }
       const chapter: Chapter = {
-        id: chapterId, comicId: comic.id, number: chNumber, title,
+        id: chapterId, comicId: comic.id, unit: chUnit, number, title,
         pages: savedPages,
         published: chPublished, views: 0, createdAt: new Date().toISOString(),
       };
@@ -317,12 +325,12 @@ export function AdminPage() {
       if (chPublished) {
         db.follows.filter((f) => f.comicId === comic.id).forEach((f) => {
           if (localStorage.getItem('aw-chapter-alerts') !== '0' || f.userId !== user?.id)
-            notify(f.userId, 'chapter', comic.title, `${t('chapter')} ${chNumber}`, `/read/${comic.slug}/${chapter.id}`);
+            notify(f.userId, 'chapter', comic.title, `${chapterUnitLabel(chUnit, lang)} ${number}`, `/read/${comic.slug}/${chapter.id}`);
         });
       }
-      setPages([]); setChTitle(''); setChNumber(chNumber + 1);
+      setPages([]); setChTitle(''); setChNumber(String(number + 1));
       void loadAdminChapters();
-      setMsg(`✓ ${comic.title} — ${t('chapter')} ${chNumber} (${chapter.pages.length} ${t('pages')})`);
+      setMsg(`✓ ${comic.title} — ${chapterUnitLabel(chUnit, lang)} ${number} (${chapter.pages.length} ${t('pages')})`);
     } catch (err) {
       console.error('Chapter save failed', err);
       setMsgError(true);
@@ -477,10 +485,11 @@ export function AdminPage() {
             <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
               <FancySelect value={chapterComicId} onChange={setChapterComicId} ariaLabel={t('comics')}
                 options={[{ value: '', label: `${t('comics')}…` }, ...sortedComics.map((c) => ({ value: c.id, label: c.title }))]} />
-              <FancySelect value={chUnit} onChange={(v) => setChUnit(v as 'چپتر' | 'فصل')} ariaLabel="چپتر یا فصل"
-                options={[{ value: 'چپتر', label: 'چپتر' }, { value: 'فصل', label: 'فصل' }]} />
-              <input type="number" min={0} step="0.5" value={chNumber}
-                onChange={(e) => setChNumber(Number(e.target.value))}
+              <FancySelect value={chUnit} onChange={(v) => setChUnit(v as ChapterUnit)} ariaLabel="نوع انتشار"
+                options={[{ value: 'chapter', label: lang === 'fa' ? 'چپتر' : 'Chapter' },
+                  { value: 'season', label: lang === 'fa' ? 'فصل' : 'Season' }]} />
+              <input type="text" inputMode="decimal" value={chNumber}
+                onChange={(e) => setChNumber(e.target.value)}
                 placeholder={t('chapterNumber')} className="field" required />
               <input value={chTitle} onChange={(e) => setChTitle(e.target.value)}
                 placeholder={t('chapterTitle')} className="field" />
@@ -564,9 +573,9 @@ export function AdminPage() {
             {managedChapters.map((ch) => (
               <div key={ch.id} className="glass rounded-2xl p-3 flex items-center gap-3">
                 <div className="flex-1 min-w-0">
-                  <b className="truncate block">{ch.title || `${t('chapter')} ${ch.number}`}</b>
+                  <b className="truncate block">{ch.title || `${chapterUnitLabel(ch.unit, lang)} ${ch.number}`}</b>
                   <div className="text-xs text-aw-muted truncate">
-                    {ch.comicTitle} · {t('chapter')} {ch.number} ·{' '}
+                    {ch.comicTitle} · {chapterUnitLabel(ch.unit, lang)} {ch.number} ·{' '}
                     {ch.pageCount > 0
                       ? `${ch.pageCount} ${t('pages')}`
                       : <span className="text-rose-300 font-bold">بدون صفحه / no pages</span>}
@@ -617,8 +626,8 @@ export function AdminPage() {
                 <Trash2 size={20} />حذف فصل؟
               </h3>
               <p className="mt-3 font-bold break-words">
-                {pendingDelete.title || `${t('chapter')} ${pendingDelete.number}`}
-                <span className="text-aw-muted font-semibold"> — {pendingDelete.comicTitle} · {t('chapter')} {pendingDelete.number}</span>
+                {pendingDelete.title || `${chapterUnitLabel(pendingDelete.unit, lang)} ${pendingDelete.number}`}
+                <span className="text-aw-muted font-semibold"> — {pendingDelete.comicTitle} · {chapterUnitLabel(pendingDelete.unit, lang)} {pendingDelete.number}</span>
               </p>
               <p className="mt-2 text-sm text-aw-muted leading-7">
                 این فصل و همه‌ی صفحه‌هاش ({pendingDelete.pageCount} {t('pages')}) برای همیشه حذف می‌شن.

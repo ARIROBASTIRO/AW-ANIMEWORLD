@@ -33,10 +33,18 @@ export interface Comic {
   updatedAt: string;
 }
 
+export type ChapterUnit = 'chapter' | 'season';
+
+export const chapterUnitLabel = (unit: ChapterUnit | undefined, lang: 'fa' | 'en') =>
+  lang === 'fa'
+    ? (unit === 'chapter' ? 'چپتر' : 'فصل')
+    : (unit === 'chapter' ? 'Chapter' : 'Season');
+
 export interface ChapterPage { id: string; url: string; }
 export interface Chapter {
   id: string;
   comicId: string;
+  unit?: ChapterUnit;
   number: number;
   title: string;
   pages: ChapterPage[];

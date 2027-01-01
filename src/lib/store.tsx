@@ -145,7 +145,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           createdAt: c.created_at, updatedAt: c.updated_at,
         }));
         const chapters: Chapter[] = ((chaptersRes.data || []) as any[]).map((ch) => ({
-          id: ch.id, comicId: ch.comic_id, number: Number(ch.number), title: ch.title || '',
+          id: ch.id, comicId: ch.comic_id, unit: ch.unit === 'chapter' ? 'chapter' : 'season',
+          number: Number(ch.number), title: ch.title || '',
           pages: pageMap.get(ch.id) || [], published: !!ch.published,
           views: ch.views || 0, createdAt: ch.created_at,
         }));
@@ -349,7 +350,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const comicBySlug = useCallback((slug: string) => db.comics.find((c) => c.slug === slug), [db.comics]);
   const chaptersOf = useCallback(
     (comicId: string) => db.chapters.filter((c) => c.comicId === comicId && c.published)
-      .sort((a, b) => a.number - b.number),
+      .sort((a, b) => a.number - b.number || (a.unit === b.unit ? 0 : a.unit === 'season' ? -1 : 1)),
     [db.chapters],
   );
   const latestChapter = useCallback((comicId: string) => {

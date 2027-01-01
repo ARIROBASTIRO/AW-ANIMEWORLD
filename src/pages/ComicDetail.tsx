@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
-import { fmtNum, uid, type LibraryStatus } from '../lib/types';
+import { chapterUnitLabel, fmtNum, uid, type LibraryStatus } from '../lib/types';
 import { FancySelect, Avatar, ComicCard, Cover, EmptyState, GenreChips, StatusBadge } from '../components/ui';
 
 export function CommentThread({ comicId }: { comicId: string | null }) {
@@ -228,7 +228,7 @@ export default function ComicDetail() {
               <Link to={`/read/${comic.slug}/${(progressChapter || chapters[0]).id}`}
                 className="grad-btn text-white font-black px-6 py-3 rounded-full flex items-center gap-2 shadow-glow">
                 <Play size={17} className="fill-white" />
-                {progressChapter ? `${t('continueReading')} · ${t('chapter')} ${progressChapter.number}` : t('startReading')}
+                {progressChapter ? `${t('continueReading')} · ${chapterUnitLabel(progressChapter.unit, lang)} ${progressChapter.number}` : t('startReading')}
               </Link>
             )}
             {user ? (
@@ -290,7 +290,7 @@ export default function ComicDetail() {
                     {ch.number}
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block font-bold truncate">{t('chapter')} {ch.number}{ch.title ? ` — ${ch.title}` : ''}</span>
+                    <span className="block font-bold truncate">{chapterUnitLabel(ch.unit, lang)} {ch.number}{ch.title ? ` — ${ch.title}` : ''}</span>
                     <span className="block text-xs text-aw-muted">
                       {new Date(ch.createdAt).toLocaleDateString()} · {ch.pages.length} {t('pages')}
                       {isProgress && progress ? ` · ${progress.percent}%` : ''}
