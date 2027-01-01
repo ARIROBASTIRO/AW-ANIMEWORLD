@@ -16,6 +16,7 @@ export default function Reader() {
   const { db, user, prefs, setPrefs, comicBySlug, chaptersOf, saveProgress, update, loading } = useStore();
   const navigate = useNavigate();
   const [page, setPage] = useState(0);
+  const [livePercent, setLivePercent] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [toolbar, setToolbar] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -84,7 +85,9 @@ export default function Reader() {
         if (current && progressBarRef.current) {
           const range = current.scrollHeight - current.clientHeight;
           const value = range > 0 ? (current.scrollTop / range) * 100 : percent;
-          progressBarRef.current.style.width = `${Math.max(0, Math.min(100, value))}%`;
+          const clamped = Math.max(0, Math.min(100, value));
+          progressBarRef.current.style.width = `${clamped}%`;
+          setLivePercent(Number(clamped.toFixed(1)));
         }
         restoringRef.current = false;
         return;
@@ -162,10 +165,14 @@ export default function Reader() {
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el || !totalPages) return;
-    if (!restoringRef.current && progressBarRef.current) {
+    if (!restoringRef.current) {
       const range = el.scrollHeight - el.clientHeight;
-      const value = range > 0 ? (el.scrollTop / range) * 100 : percent;
-      progressBarRef.current.style.width = `${Math.max(0, Math.min(100, value))}%`;
+      const value = range > 0 ? (el.scrollTop / range) * 100 : 0;
+      const clamped = Math.max(0, Math.min(100, value));
+      // Keep the numeric footer percentage tied to the exact scroll distance,
+      // not to the current page index (which changes only after crossing pages).
+      setLivePercent(Number(clamped.toFixed(1)));
+      if (progressBarRef.current) progressBarRef.current.style.width = `${clamped}%`;
     }
     if (restoringRef.current) return;
     // Current page = last page whose top has passed the upper third of
@@ -391,7 +398,20 @@ export default function Reader() {
                   <ArrowRight size={15} />{t('prevChapter')}
                 </Link>
               ) : <span className="w-28" />}
-              <div className="flex-1 text-center text-sm font-bold text-aw-muted">{percent}%</div>
+              <div className="flex min-w-[76px] flex-1 flex-col items-center justify-center gap-1.5 px-1">
+                <div className="flex items-baseline gap-0.5 rounded-full border border-aw-purple/25 bg-aw-purple/10 px-3 py-1 shadow-[0_0_18px_rgba(168,85,247,0.10)]">
+                  <span className="text-base font-black tabular-nums tracking-tight text-white">
+                    {prefs.mode === 'vertical' ? livePercent.toFixed(1) : percent}
+                  </span>
+                  <span className="text-[11px] font-bold text-aw-purple">%</span>
+                </div>
+                <div className="h-1 w-full max-w-24 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full grad-btn"
+                    style={{ width: `${prefs.mode === 'vertical' ? livePercent : percent}%` }}
+                  />
+                </div>
+              </div>
               <button onClick={report} className="glass font-bold px-3.5 py-2.5 rounded-full text-sm flex items-center gap-1.5 text-aw-muted">
                 <Flag size={14} /><span className="hidden sm:inline">{reported ? t('reportSent') : t('report')}</span>
               </button>
