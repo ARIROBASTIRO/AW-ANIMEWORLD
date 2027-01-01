@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown, ArrowUp, BarChart3, BookOpen, Crown, Eye, FileUp, Flag,
@@ -72,6 +72,82 @@ export function AdminPage() {
   const [savingChapter, setSavingChapter] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
+
+  // Chapter management (delete): fetched straight from Supabase so drafts and
+  // empty chapters show too, not only the published ones the store loads.
+  type AdminChapter = {
+    id: string; comicId: string; comicTitle: string; number: number;
+    title: string; published: boolean; pageCount: number; createdAt: string;
+  };
+  const [adminChapters, setAdminChapters] = useState<AdminChapter[] | null>(null);
+  const [loadingChapters, setLoadingChapters] = useState(false);
+  const [mgmtComicId, setMgmtComicId] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<AdminChapter | null>(null);
+  const [deletingChapter, setDeletingChapter] = useState(false);
+  const [delMsg, setDelMsg] = useState('');
+  const [delError, setDelError] = useState(false);
+
+  const loadAdminChapters = useCallback(async () => {
+    if (demo || !supabase) return;
+    setLoadingChapters(true);
+    const { data, error } = await supabase.from('chapters')
+      .select('id, comic_id, number, title, published, created_at, comics(title, title_fa), chapter_pages(count)')
+      .order('number', { ascending: false });
+    setLoadingChapters(false);
+    if (error) {
+      setDelError(true);
+      setDelMsg(`✗ لیست فصل‌ها خوانده نشد / Could not load chapters: ${error.message}`);
+      return;
+    }
+    setAdminChapters(((data || []) as any[]).map((ch) => ({
+      id: ch.id, comicId: ch.comic_id,
+      comicTitle: ch.comics?.title_fa || ch.comics?.title || '—',
+      number: Number(ch.number), title: ch.title || '',
+      published: !!ch.published,
+      pageCount: ch.chapter_pages?.[0]?.count ?? 0,
+      createdAt: ch.created_at,
+    })));
+  }, [demo]);
+
+  useEffect(() => { void loadAdminChapters(); }, [loadAdminChapters]);
+
+  const managedChapters: AdminChapter[] = (demo || !adminChapters
+    ? db.chapters.map((c) => ({
+        id: c.id, comicId: c.comicId,
+        comicTitle: db.comics.find((x) => x.id === c.comicId)?.titleFa
+          || db.comics.find((x) => x.id === c.comicId)?.title || '—',
+        number: c.number, title: c.title, published: c.published,
+        pageCount: c.pages.length, createdAt: c.createdAt,
+      }))
+    : adminChapters
+  ).filter((c) => !mgmtComicId || c.comicId === mgmtComicId);
+
+  const deleteChapter = async () => {
+    if (!pendingDelete || deletingChapter) return;
+    setDeletingChapter(true); setDelMsg(''); setDelError(false);
+    try {
+      if (!demo && supabase) {
+        // chapter_pages rows cascade-delete with the chapter (FK on delete
+        // cascade); .select() proves a row really went, since RLS would
+        // otherwise silently delete nothing.
+        const { data, error } = await supabase.from('chapters')
+          .delete().eq('id', pendingDelete.id).select('id');
+        if (error) throw new Error(error.message);
+        if (!data?.length)
+          throw new Error('هیچ فصلی حذف نشد؛ شاید دسترسی نداری / no chapter was deleted (permission?)');
+      }
+      update((d) => ({ ...d, chapters: d.chapters.filter((c) => c.id !== pendingDelete.id) }));
+      setAdminChapters((prev) => prev ? prev.filter((c) => c.id !== pendingDelete.id) : prev);
+      setDelMsg(`✓ فصل حذف شد: ${pendingDelete.title || pendingDelete.number} — ${pendingDelete.comicTitle}`);
+      setPendingDelete(null);
+    } catch (err) {
+      console.error('Chapter delete failed', err);
+      setDelError(true);
+      setDelMsg(`✗ حذف فصل ناموفق بود / Chapter delete failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setDeletingChapter(false);
+    }
+  };
 
   const sortedComics = useMemo(
     () => [...db.comics].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt)),
@@ -236,6 +312,7 @@ export function AdminPage() {
         });
       }
       setPages([]); setChTitle(''); setChNumber(chNumber + 1);
+      void loadAdminChapters();
       setMsg(`✓ ${comic.title} — ${t('chapter')} ${chNumber} (${chapter.pages.length} ${t('pages')})`);
     } catch (err) {
       console.error('Chapter save failed', err);
@@ -454,6 +531,50 @@ export function AdminPage() {
           </form>
         </section>
 
+        {/* Chapter management */}
+        <section className="mt-12">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-black flex items-center gap-2">
+              <BookOpen className="text-aw-purple" />مدیریت فصل‌ها
+              <span className="text-sm text-aw-muted font-bold">Chapter management</span>
+            </h2>
+            <button type="button" onClick={() => void loadAdminChapters()} disabled={loadingChapters}
+              className="chip disabled:opacity-40">
+              {loadingChapters ? 'در حال خواندن…' : 'به‌روزرسانی لیست / Refresh'}
+            </button>
+          </div>
+          <div className="mt-4 max-w-sm">
+            <FancySelect value={mgmtComicId} onChange={setMgmtComicId} ariaLabel={t('comics')}
+              options={[{ value: '', label: 'همه‌ی اثرها / All comics' },
+                ...sortedComics.map((c) => ({ value: c.id, label: c.title }))]} />
+          </div>
+          {delMsg && !pendingDelete && (
+            <p className={`mt-4 font-bold ${delError ? 'text-rose-300' : 'text-emerald-300'}`}>{delMsg}</p>
+          )}
+          <div className="space-y-2.5 mt-4">
+            {managedChapters.map((ch) => (
+              <div key={ch.id} className="glass rounded-2xl p-3 flex items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <b className="truncate block">{ch.title || `${t('chapter')} ${ch.number}`}</b>
+                  <div className="text-xs text-aw-muted truncate">
+                    {ch.comicTitle} · {t('chapter')} {ch.number} ·{' '}
+                    {ch.pageCount > 0
+                      ? `${ch.pageCount} ${t('pages')}`
+                      : <span className="text-rose-300 font-bold">بدون صفحه / no pages</span>}
+                    {' · '}{ch.published ? t('published') : t('draft')}
+                  </div>
+                </div>
+                <button type="button" onClick={() => { setDelMsg(''); setDelError(false); setPendingDelete(ch); }}
+                  className="shrink-0 min-h-11 px-4 rounded-full font-bold text-rose-200 border border-rose-400/40 hover:bg-rose-500/15 transition flex items-center gap-1.5"
+                  aria-label={`حذف فصل ${ch.title || ch.number}`}>
+                  <Trash2 size={16} />حذف فصل
+                </button>
+              </div>
+            ))}
+            {!managedChapters.length && !loadingChapters && <EmptyState title={t('noResults')} />}
+          </div>
+        </section>
+
         {/* Moderation */}
         <section className="mt-12">
           <h2 className="text-2xl font-black flex items-center gap-2"><Flag className="text-aw-pink" />{t('reports')}</h2>
@@ -477,6 +598,38 @@ export function AdminPage() {
             {!db.reports.length && <EmptyState title={t('noResults')} />}
           </div>
         </section>
+        {pendingDelete && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"
+            onClick={() => { if (!deletingChapter) setPendingDelete(null); }}>
+            <div role="dialog" aria-modal="true" aria-label="تأیید حذف فصل"
+              className="glass rounded-3xl p-6 w-full max-w-md border border-rose-400/30"
+              onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-xl font-black flex items-center gap-2 text-rose-200">
+                <Trash2 size={20} />حذف فصل؟
+              </h3>
+              <p className="mt-3 font-bold break-words">
+                {pendingDelete.title || `${t('chapter')} ${pendingDelete.number}`}
+                <span className="text-aw-muted font-semibold"> — {pendingDelete.comicTitle} · {t('chapter')} {pendingDelete.number}</span>
+              </p>
+              <p className="mt-2 text-sm text-aw-muted leading-7">
+                این فصل و همه‌ی صفحه‌هاش ({pendingDelete.pageCount} {t('pages')}) برای همیشه حذف می‌شن.
+                این کار قابل برگشت نیست.
+                <br />This chapter and all its pages will be permanently deleted. This cannot be undone.
+              </p>
+              {delError && delMsg && <p className="mt-3 font-bold text-rose-300 break-words">{delMsg}</p>}
+              <div className="flex gap-2 mt-5">
+                <button type="button" disabled={deletingChapter} onClick={() => void deleteChapter()}
+                  className="min-h-11 px-6 rounded-full font-black text-white bg-rose-600 hover:bg-rose-500 transition disabled:opacity-40">
+                  {deletingChapter ? 'در حال حذف…' : 'بله، حذف کن'}
+                </button>
+                <button type="button" disabled={deletingChapter} onClick={() => setPendingDelete(null)}
+                  className="min-h-11 px-6 rounded-full font-bold glass disabled:opacity-40">
+                  {t('cancel')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </Gate>
   );
