@@ -146,7 +146,7 @@ export default function Reader() {
     if (!force && now - lastSave.current < 800) return;
     lastSave.current = now;
     saveProgress(comic.id, chapter.id, pg, latestPositionRef.current.percent);
-  }, [comic, chapter, user, totalPages, saveProgress]);
+  }, [comic, chapter, user, totalPages, prefs.mode, saveProgress]);
 
   useEffect(() => { persist(page); }, [page, persist]);
 
