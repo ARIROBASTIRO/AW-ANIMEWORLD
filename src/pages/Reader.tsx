@@ -392,9 +392,6 @@ export default function Reader() {
                 </Link>
               ) : <span className="w-28" />}
               <div className="flex-1 text-center text-sm font-bold text-aw-muted">{percent}%</div>
-              <button onClick={markCompleted} className="glass font-bold px-3.5 py-2.5 rounded-full text-sm flex items-center gap-1.5">
-                <Check size={15} className="text-emerald-300" /><span className="hidden sm:inline">{t('markCompleted')}</span>
-              </button>
               <button onClick={report} className="glass font-bold px-3.5 py-2.5 rounded-full text-sm flex items-center gap-1.5 text-aw-muted">
                 <Flag size={14} /><span className="hidden sm:inline">{reported ? t('reportSent') : t('report')}</span>
               </button>
