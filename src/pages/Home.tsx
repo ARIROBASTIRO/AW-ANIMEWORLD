@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Bookmark, ChevronLeft, ChevronRight, Eye, Play, Star } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
-import { fmtNum, type Comic } from '../lib/types';
+import { chapterUnitLabel, fmtNum, type Comic } from '../lib/types';
 import { AW_LOGO, ComicCard, Cover, GenreChips, SectionRow, StatusBadge } from '../components/ui';
 
 function Hero({ comics }: { comics: Comic[] }) {
@@ -61,7 +61,7 @@ function Hero({ comics }: { comics: Comic[] }) {
           <h1 className="font-black leading-tight drop-shadow" style={{fontSize:'clamp(1.7rem,7vw,3rem)'}}>{title}</h1>
           <p className="text-aw-muted mt-3 leading-relaxed line-clamp-2 sm:line-clamp-3 max-w-xl text-sm sm:text-base">{desc}</p>
           <div className="mt-4"><GenreChips genres={comic.genres} /></div>
-          {latest && <p className="text-sm text-aw-cyan font-semibold mt-3">{t('lastChapter')}: {t('chapter')} {latest.number}</p>}
+          {latest && <p className="text-sm text-aw-cyan font-semibold mt-3">{t('lastChapter')}: {chapterUnitLabel(latest.unit, lang)} {latest.number}</p>}
           <div className="flex flex-wrap gap-3 mt-6">
             {latest && (
               <Link to={`/read/${comic.slug}/${latest.id}`}
