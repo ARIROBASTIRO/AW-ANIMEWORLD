@@ -40,6 +40,11 @@ export const chapterUnitLabel = (unit: ChapterUnit | undefined, lang: 'fa' | 'en
     ? (unit === 'chapter' ? 'چپتر' : 'فصل')
     : (unit === 'chapter' ? 'Chapter' : 'Season');
 
+// The chapters table has no unit column; the unit (چپتر/فصل) is stored as the
+// title prefix, e.g. "فصل 16" or "چپتر 77 — ...". Derive it from there.
+export const chapterUnitFromTitle = (title: string | null | undefined): ChapterUnit =>
+  (title || '').trim().startsWith('چپتر') ? 'chapter' : 'season';
+
 export interface ChapterPage { id: string; url: string; }
 export interface Chapter {
   id: string;
