@@ -353,7 +353,7 @@ export default function Reader() {
           <AnimatePresence mode="wait">
             <motion.div key={page} ref={pageScrollRef} initial={{ opacity: 0, x: prefs.direction === 'rtl' ? -40 : 40 }}
               animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
-              style={{ width: `min(${860 * zoom}px, 96vw)` }} className="max-h-full overflow-y-auto no-scrollbar">
+              style={{ width: `min(${860 * zoom}px, 96vw)` }} className="max-h-full overflow-y-auto no-scrollbar touch-pan-y">
               {chapter.pages[page] && pageEl(chapter.pages[page].url, chapter.pages[page].id)}
             </motion.div>
           </AnimatePresence>
