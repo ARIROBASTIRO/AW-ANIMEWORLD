@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import {
   ArrowDown, ArrowUp, BarChart3, BookOpen, Crown, Eye, FileUp, Flag,
   ImagePlus, Pencil, Plus, Shield, Trash2, Users, X,
@@ -86,6 +87,22 @@ export function AdminPage() {
   const [deletingChapter, setDeletingChapter] = useState(false);
   const [delMsg, setDelMsg] = useState('');
   const [delError, setDelError] = useState(false);
+
+  // Keep the confirmation dialog anchored to the viewport, not to the
+  // admin page's scrolling/transformed layout. Lock background scrolling.
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !deletingChapter) setPendingDelete(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [pendingDelete, deletingChapter]);
 
   const loadAdminChapters = useCallback(async () => {
     if (demo || !supabase) return;
@@ -616,11 +633,11 @@ export function AdminPage() {
             {!db.reports.length && <EmptyState title={t('noResults')} />}
           </div>
         </section>
-        {pendingDelete && (
-          <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"
+        {pendingDelete && createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/75 px-4 py-6"
             onClick={() => { if (!deletingChapter) setPendingDelete(null); }}>
             <div role="dialog" aria-modal="true" aria-label="تأیید حذف فصل"
-              className="glass rounded-3xl p-6 w-full max-w-md border border-rose-400/30"
+              className="glass relative my-auto max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-rose-400/30 p-5 sm:p-6"
               onClick={(e) => e.stopPropagation()}>
               <h3 className="text-xl font-black flex items-center gap-2 text-rose-200">
                 <Trash2 size={20} />حذف فصل؟
@@ -646,7 +663,8 @@ export function AdminPage() {
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     </Gate>
