@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Flag, Home,
+  ArrowLeft, ArrowRight, Check, Flag, Home,
   Maximize, Settings2, X, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
@@ -33,6 +33,11 @@ export default function Reader() {
   // must never be mistaken for a horizontal swipe to another page.
   const pageScrollRef = useRef<HTMLDivElement>(null);
   const touchRef = useRef<{ x: number; y: number; scrollTop: number } | null>(null);
+  // Toolbar toggling: only a clean tap/click (no drag, no scroll, no
+  // swipe) may show/hide the bars. A drag that ends in a click event
+  // must never make them vanish.
+  const tapStartRef = useRef<{ x: number; y: number; scrollTop: number } | null>(null);
+  const suppressToggleUntilRef = useRef(0);
 
   const comic = comicSlug ? comicBySlug(comicSlug) : undefined;
   const chapters = useMemo(() => (comic ? chaptersOf(comic.id) : []), [comic, chaptersOf]);
@@ -162,6 +167,20 @@ export default function Reader() {
   // Any real user gesture cancels the resume pinning immediately.
   const cancelRestore = () => { restoringRef.current = false; };
 
+  // Record where a press started so the following click can tell a
+  // clean tap apart from a drag/scroll/swipe.
+  const noteTapStart = (x: number, y: number, scrollTop: number) => {
+    tapStartRef.current = { x, y, scrollTop };
+  };
+  const toggleToolbarOnCleanTap = (x: number, y: number, scrollTop: number) => {
+    if (Date.now() < suppressToggleUntilRef.current) return;
+    const start = tapStartRef.current;
+    tapStartRef.current = null;
+    if (start && (Math.hypot(x - start.x, y - start.y) > 10
+      || Math.abs(scrollTop - start.scrollTop) > 4)) return;
+    setToolbar((v) => !v);
+  };
+
   if (!comic) return <Navigate to="/explore" replace />;
   if (!chapter) return <Navigate to={`/comic/${comic.slug}`} replace />;
 
@@ -288,40 +307,49 @@ export default function Reader() {
       {/* Reading area */}
       {prefs.mode === 'vertical' ? (
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto"
-          onPointerDown={cancelRestore} onWheel={cancelRestore} onTouchStart={cancelRestore}
+          onPointerDown={(e) => { cancelRestore(); noteTapStart(e.clientX, e.clientY, scrollRef.current?.scrollTop ?? 0); }}
+          onWheel={cancelRestore} onTouchStart={cancelRestore}
           onLoadCapture={() => { if (restoringRef.current) scrollToPage(restorePageRef.current); }}
-          onClick={() => setToolbar((v) => !v)}>
+          onClick={(e) => toggleToolbarOnCleanTap(e.clientX, e.clientY, scrollRef.current?.scrollTop ?? 0)}>
           <div className="mx-auto py-2 sm:py-4 px-0 sm:px-2" style={{ maxWidth: 860 * zoom }}>
             {chapter.pages.map((p, i) => pageEl(p.url, p.id, i))}
             <ChapterEnd comicSlug={comic.slug} prev={prev} next={next} onComplete={markCompleted} />
           </div>
         </div>
       ) : (
-        <div className="flex-1 relative overflow-hidden flex items-center justify-center"
-          onTouchStart={(e) => {
+        <div className="flex-1 relative overflow-hidden flex items-center justify-center touch-pan-y select-none"
+          onDragStart={(e) => e.preventDefault()}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
             touchRef.current = {
-              x: e.touches[0].clientX,
-              y: e.touches[0].clientY,
+              x: e.clientX,
+              y: e.clientY,
               scrollTop: pageScrollRef.current?.scrollTop ?? 0,
             };
+            noteTapStart(e.clientX, e.clientY, pageScrollRef.current?.scrollTop ?? 0);
           }}
-          onTouchEnd={(e) => {
+          onPointerUp={(e) => {
             const start = touchRef.current;
             touchRef.current = null;
             if (!start) return;
-            const dx = e.changedTouches[0].clientX - start.x;
-            const dy = e.changedTouches[0].clientY - start.y;
+            const dx = e.clientX - start.x;
+            const dy = e.clientY - start.y;
+            // Any real drag (swipe or scroll) must not also toggle the
+            // toolbar via the click event that follows.
+            if (Math.hypot(dx, dy) > 10) suppressToggleUntilRef.current = Date.now() + 400;
             // Scrolling within a tall page is reading, not navigation:
             // if the page actually scrolled, or the gesture was mostly
             // vertical/diagonal, never change page. Only a clearly
-            // horizontal swipe turns the page.
+            // horizontal drag turns the page: toward the right is the
+            // next page, toward the left is the previous page — the
+            // same in Persian and English, finger or mouse.
             const scrolled = Math.abs((pageScrollRef.current?.scrollTop ?? 0) - start.scrollTop) > 4;
             if (scrolled) return;
             if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-            const forwardSwipe = prefs.direction === 'rtl' ? dx > 0 : dx < 0;
-            stepPage(forwardSwipe ? 1 : -1);
+            stepPage(dx > 0 ? 1 : -1);
           }}
-          onTouchCancel={() => { touchRef.current = null; }}>
+          onPointerCancel={() => { touchRef.current = null; }}
+          onClick={(e) => toggleToolbarOnCleanTap(e.clientX, e.clientY, pageScrollRef.current?.scrollTop ?? 0)}>
           <AnimatePresence mode="wait">
             <motion.div key={page} ref={pageScrollRef} initial={{ opacity: 0, x: prefs.direction === 'rtl' ? -40 : 40 }}
               animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
@@ -329,16 +357,6 @@ export default function Reader() {
               {chapter.pages[page] && pageEl(chapter.pages[page].url, chapter.pages[page].id)}
             </motion.div>
           </AnimatePresence>
-          <button aria-label={t('prevChapter')} onClick={() => stepPage(-1)}
-            className="absolute start-2 top-1/2 -translate-y-1/2 glass rounded-full p-3 hover:border-aw-purple/60 transition">
-            <ChevronRight size={20} />
-          </button>
-          <button aria-label={t('nextChapter')} onClick={() => stepPage(1)}
-            className="absolute end-2 top-1/2 -translate-y-1/2 glass rounded-full p-3 hover:border-aw-purple/60 transition">
-            <ChevronLeft size={20} />
-          </button>
-          <button className="absolute inset-x-0 top-0 h-16" aria-label="Toggle toolbar"
-            onClick={() => setToolbar((v) => !v)} />
         </div>
       )}
 
