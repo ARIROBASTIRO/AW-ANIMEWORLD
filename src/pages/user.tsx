@@ -202,18 +202,30 @@ export function LibraryPage() {
     <RequireAuth>
       <div className="pt-8">
         <h1 className="page-title">{t('personalLibrary')} <span className="grad-text">AW</span></h1>
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-6 pb-1">
-          <button onClick={() => setTab('all')} className={`chip !px-4 min-h-11 ${tab === 'all' ? 'active' : ''}`}>
-            {t('all')} · {myEntries.length}
-          </button>
-          {STATUS_TABS.map(({ key, labelKey }) => (
-            <button key={key} onClick={() => setTab(key)} className={`chip !px-4 min-h-11 ${tab === key ? 'active' : ''}`}>
-              {t(labelKey as never)} · {counts(key)}
+        <div className="mt-6">
+          <div className="flex items-center gap-2 px-1 mb-2">
+            <SlidersHorizontal size={14} className="text-aw-purple" />
+            <span className="text-xs font-bold text-aw-muted">{t('status')}</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+            <button onClick={() => setTab('all')} aria-pressed={tab === 'all'}
+              className={`chip w-full min-w-0 !px-3 min-h-11 justify-between gap-2 ${tab === 'all' ? 'active' : ''}`}>
+              <span className="min-w-0 truncate">{t('all')}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === 'all' ? 'bg-white/20 text-white' : 'bg-white/5 text-aw-muted'}`}>{myEntries.length}</span>
             </button>
-          ))}
-          <button onClick={() => setTab('following')} className={`chip !px-4 min-h-11 ${tab === 'following' ? 'active' : ''}`}>
-            {t('following')} · {followed.length}
-          </button>
+            {STATUS_TABS.map(({ key, labelKey }) => (
+              <button key={key} onClick={() => setTab(key)} aria-pressed={tab === key}
+                className={`chip w-full min-w-0 !px-3 min-h-11 justify-between gap-2 ${tab === key ? 'active' : ''}`}>
+                <span className="min-w-0 truncate">{t(labelKey as never)}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === key ? 'bg-white/20 text-white' : 'bg-white/5 text-aw-muted'}`}>{counts(key)}</span>
+              </button>
+            ))}
+            <button onClick={() => setTab('following')} aria-pressed={tab === 'following'}
+              className={`chip w-full min-w-0 !px-3 min-h-11 justify-between gap-2 ${tab === 'following' ? 'active' : ''}`}>
+              <span className="min-w-0 truncate">{t('following')}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === 'following' ? 'bg-white/20 text-white' : 'bg-white/5 text-aw-muted'}`}>{followed.length}</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2 mt-4">
