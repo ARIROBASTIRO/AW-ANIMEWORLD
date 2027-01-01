@@ -8,7 +8,7 @@ import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
 import {
-  chapterUnitLabel, fmtNum, GENRES, GENRE_FA, slugify, uid,
+  chapterUnitFromTitle, chapterUnitLabel, fmtNum, GENRES, GENRE_FA, slugify, uid,
   type Chapter, type ChapterUnit, type Comic, type ComicStatus, type ComicType, type Role,
 } from '../lib/types';
 import JSZip from 'jszip';
@@ -91,7 +91,7 @@ export function AdminPage() {
     if (demo || !supabase) return;
     setLoadingChapters(true);
     const { data, error } = await supabase.from('chapters')
-      .select('id, comic_id, unit, number, title, published, created_at, comics(title, title_fa), chapter_pages(count)')
+      .select('id, comic_id, number, title, published, created_at, comics(title, title_fa), chapter_pages(count)')
       .order('number', { ascending: false });
     setLoadingChapters(false);
     if (error) {
@@ -102,7 +102,7 @@ export function AdminPage() {
     setAdminChapters(((data || []) as any[]).map((ch) => ({
       id: ch.id, comicId: ch.comic_id,
       comicTitle: ch.comics?.title_fa || ch.comics?.title || '—',
-      unit: ch.unit === 'chapter' ? 'chapter' : 'season',
+      unit: chapterUnitFromTitle(ch.title),
       number: Number(ch.number), title: ch.title || '',
       published: !!ch.published,
       pageCount: ch.chapter_pages?.[0]?.count ?? 0,
@@ -256,7 +256,7 @@ export function AdminPage() {
     }
     const comic = db.comics.find((c) => c.id === chapterComicId) || sortedComics[0];
     if (!comic || !pages.length || savingChapter) return;
-    const title = chTitle.trim();
+    const title = chTitle.trim() ? `${chapterUnitLabel(chUnit, 'fa')} ${number} — ${chTitle.trim()}` : `${chapterUnitLabel(chUnit, 'fa')} ${number}`;
     setSavingChapter(true); setMsg(''); setMsgError(false);
     try {
       let chapterId = uid();
@@ -266,7 +266,7 @@ export function AdminPage() {
         // Insert the chapter unpublished first; publish only after every page
         // is confirmed saved, so a failure never leaves a published-empty chapter.
         const { data, error } = await sb.from('chapters')
-          .insert({ comic_id: comic.id, unit: chUnit, number, title, published: false })
+          .insert({ comic_id: comic.id, number, title, published: false })
           .select('id').single();
         if (error || !data) throw new Error(error?.message || 'chapter insert failed');
         chapterId = data.id;
