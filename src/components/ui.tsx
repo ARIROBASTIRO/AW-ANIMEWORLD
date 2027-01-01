@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type Re
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bookmark, Eye, Star } from 'lucide-react';
+import { Eye, Star } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { useStore } from '../lib/store';
 import { fmtNum, GENRE_FA, type Comic, type User } from '../lib/types';
@@ -129,8 +129,7 @@ export function Avatar({ user, size = 36 }: { user: Pick<User, 'displayName' | '
 
 export function ComicCard({ comic, compact = false }: { comic: Comic; compact?: boolean }) {
   const { lang, t } = useI18n();
-  const { user, db, toggleLibrary, latestChapter } = useStore();
-  const inLib = user && db.library.some((e) => e.userId === user.id && e.comicId === comic.id);
+  const { latestChapter } = useStore();
   const latest = latestChapter(comic.id);
   const title = lang === 'fa' ? comic.titleFa : comic.title;
   return (
@@ -159,17 +158,7 @@ export function ComicCard({ comic, compact = false }: { comic: Comic; compact?: 
           </div>
         )}
       </Link>
-      {user && (
-        <button
-          onClick={() => toggleLibrary(comic.id)}
-          aria-label={t(inLib ? 'inLibrary' : 'addLibrary')}
-          className={`absolute top-2 start-2 grid place-items-center min-w-10 min-h-10 rounded-full backdrop-blur border transition ${
-            inLib ? 'grad-btn text-white border-transparent' : 'bg-black/55 text-white/85 border-white/20 lg:opacity-0 lg:group-hover:opacity-100'
-          }`}
-        >
-          <Bookmark size={14} className={inLib ? 'fill-white' : ''} />
-        </button>
-      )}
+
     </motion.div>
   );
 }
