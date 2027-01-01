@@ -65,7 +65,7 @@ export function AdminPage() {
   const [chTitle, setChTitle] = useState('');
   const [chUnit, setChUnit] = useState<'چپتر' | 'فصل'>('چپتر');
   const [chPublished, setChPublished] = useState(true);
-  const [pages, setPages] = useState<{ id: string; url: string; name: string }[]>([]);
+  const [pages, setPages] = useState<{ id: string; url: string; name: string; blob: Blob }[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [msg, setMsg] = useState('');
   const [msgError, setMsgError] = useState(false);
@@ -204,9 +204,10 @@ export function AdminPage() {
     }
     // Natural numeric sort: 001, 002, ... 010
     collected.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const loaded = await Promise.all(collected.map(({ name, blob }) => new Promise<{ id: string; url: string; name: string }>((resolve) => {
+    const loaded = await Promise.all(collected.map(({ name, blob }) => new Promise<{ id: string; url: string; name: string; blob: Blob }>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve({ id: uid(), url: String(reader.result), name });
+      reader.onload = () => resolve({ id: uid(), url: String(reader.result), name, blob });
+      reader.onerror = () => reject(new Error(`فایل ${name} خوانده نشد / Could not read ${name}`));
       reader.readAsDataURL(blob);
     })));
     if (loaded.length) setPages((prev) => [...prev, ...loaded]);
@@ -251,6 +252,7 @@ export function AdminPage() {
     setSavingChapter(true); setMsg(''); setMsgError(false);
     try {
       let chapterId = uid();
+      const savedPages = pages.map((pg) => ({ id: pg.id, url: pg.url }));
       if (!demo && supabase) {
         const sb = supabase;
         // Insert the chapter unpublished first; publish only after every page
@@ -261,22 +263,29 @@ export function AdminPage() {
         if (error || !data) throw new Error(error?.message || 'chapter insert failed');
         chapterId = data.id;
         try {
-          // Page images are data URLs and can be several MB each, so insert in
-          // small batches bounded by both count and total payload size instead
-          // of one giant request that can be rejected wholesale.
-          const rows = pages.map((pg, i) => ({ chapter_id: chapterId, image_url: pg.url, sort_order: i }));
-          let batch: typeof rows = []; let batchChars = 0;
-          const flush = async () => {
-            if (!batch.length) return;
-            const { error: pageError } = await sb.from('chapter_pages').insert(batch);
+          // Store image binaries in Supabase Storage, not as huge base64 strings
+          // inside Postgres rows. This keeps chapter publishing reliable on mobile
+          // and avoids request-size limits for full-resolution manga pages.
+          const uploadedPaths: string[] = [];
+          try {
+            for (let i = 0; i < pages.length; i++) {
+              const pg = pages[i];
+              const ext = (pg.name.match(/\\.([a-z0-9]+)$/i)?.[1] || 'webp').toLowerCase();
+              const storagePath = `${comic.id}/${chapterId}/${String(i + 1).padStart(4, '0')}.${ext}`;
+              const contentType = pg.blob.type || (ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
+              const { error: uploadError } = await sb.storage.from('pages').upload(storagePath, pg.blob, { contentType, upsert: false });
+              if (uploadError) throw new Error(`آپلود صفحه ${i + 1} ناموفق بود: ${uploadError.message}`);
+              uploadedPaths.push(storagePath);
+              const { data: publicUrl } = sb.storage.from('pages').getPublicUrl(storagePath);
+              savedPages[i] = { id: pg.id, url: publicUrl.publicUrl };
+            }
+            const rows = savedPages.map((pg, i) => ({ chapter_id: chapterId, image_url: pg.url, storage_path: uploadedPaths[i], sort_order: i }));
+            const { error: pageError } = await sb.from('chapter_pages').insert(rows);
             if (pageError) throw new Error(pageError.message);
-            batch = []; batchChars = 0;
-          };
-          for (const row of rows) {
-            if (batch.length && (batch.length >= 5 || batchChars + row.image_url.length > 2_000_000)) await flush();
-            batch.push(row); batchChars += row.image_url.length;
+          } catch (uploadErr) {
+            if (uploadedPaths.length) await sb.storage.from('pages').remove(uploadedPaths);
+            throw uploadErr;
           }
-          await flush();
           // Verify the pages really landed before claiming success.
           const { count, error: countError } = await sb.from('chapter_pages')
             .select('id', { count: 'exact', head: true }).eq('chapter_id', chapterId);
@@ -297,7 +306,7 @@ export function AdminPage() {
       }
       const chapter: Chapter = {
         id: chapterId, comicId: comic.id, number: chNumber, title,
-        pages: pages.map((pg) => ({ id: pg.id, url: pg.url })),
+        pages: savedPages,
         published: chPublished, views: 0, createdAt: new Date().toISOString(),
       };
       update((d) => ({
