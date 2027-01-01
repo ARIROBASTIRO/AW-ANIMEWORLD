@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Bookmark, Eye, Star } from 'lucide-react';
@@ -9,41 +10,52 @@ import { AW_LOGO } from '../assets/awLogo';
 
 export { AW_LOGO };
 
-export function FancySelect({ value, onChange, options, className = '', ariaLabel, disabled }: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  className?: string;
-  ariaLabel?: string;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
-  const current = options.find((o) => o.value === value) || options[0];
-  return (
-    <div ref={ref} className={`relative ${className}`}>
-      <button type="button" disabled={disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="field w-full flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50">
-        <span className="truncate">{current?.label}</span>
-        <span className={`shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}>▾</span>
-      </button>
-      <div className={`absolute z-40 top-full mt-2 inset-x-0 min-w-[10rem] max-w-[calc(100vw-24px)] glass rounded-2xl p-1.5 shadow-card origin-top transition-all duration-200 max-h-72 overflow-y-auto ${open ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto' : 'opacity-0 scale-95 -translate-y-1 pointer-events-none'}`}>
-        {options.map((o) => (
-          <button key={o.value} type="button" role="option" aria-selected={value === o.value}
-            onClick={() => { onChange(o.value); setOpen(false); }}
-            className={`w-full text-start px-4 min-h-11 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow ${value === o.value ? 'grad-btn text-white' : 'text-aw-muted hover:text-white'}`}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+type AnchoredDropdownProps = {
+  anchorRef: RefObject<HTMLElement>; open: boolean; onClose: () => void; children: ReactNode;
+  maxHeight?: number; minWidth?: number; panelWidth?: number; align?: 'start'|'center'|'end';
+  panelClassName?: string; role?: string; ariaLabel?: string;
+};
+export function AnchoredDropdown({anchorRef,open,onClose,children,maxHeight=288,minWidth=160,panelWidth,align='start',panelClassName='glass border border-aw-purple/25',role,ariaLabel}:AnchoredDropdownProps) {
+  const panelRef=useRef<HTMLDivElement>(null);
+  const [pos,setPos]=useState<{top:number;left:number;width:number;maxHeight:number;direction:'ltr'|'rtl';origin:'top'|'bottom'}|null>(null);
+  useLayoutEffect(()=>{
+    if(!open){setPos(null);return;}
+    const update=()=>{
+      const anchor=anchorRef.current,panel=panelRef.current;if(!anchor||!panel)return;
+      const r=anchor.getBoundingClientRect(),vw=document.documentElement.clientWidth||window.innerWidth,vh=window.innerHeight,margin=12,gap=8;
+      const rtl=window.getComputedStyle(anchor).direction==='rtl';
+      const width=Math.min(panelWidth??Math.max(r.width,minWidth),Math.max(0,vw-margin*2));
+      let left=r.left;if(align==='center')left=r.left+(r.width-width)/2;if(align==='end')left=rtl?r.left:r.right-width;if(align==='start'&&rtl)left=r.right-width;
+      left=Math.max(margin,Math.min(left,vw-width-margin));panel.style.width=String(width)+'px';panel.style.maxHeight=String(maxHeight)+'px';
+      const wanted=Math.min(maxHeight,Math.max(80,panel.scrollHeight)),below=Math.max(0,vh-r.bottom-gap-margin),above=Math.max(0,r.top-gap-margin);
+      const down=below>=Math.min(wanted,160)||below>=above,available=down?below:above,fit=Math.max(80,Math.min(maxHeight,available));
+      setPos({top:down?Math.min(r.bottom+gap,vh-margin-fit):Math.max(margin,r.top-gap-fit),left,width,maxHeight:fit,direction:rtl?'rtl':'ltr',origin:down?'top':'bottom'});
+    };
+    update();let frame=0;const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(update);};
+    const outside=(e:PointerEvent)=>{const t=e.target as Node;if(anchorRef.current?.contains(t)||panelRef.current?.contains(t))return;onClose();};
+    const esc=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();}};
+    document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',esc);
+    window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,true);
+    window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);
+    return()=>{cancelAnimationFrame(frame);document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',esc);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule,true);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);};
+  },[open,anchorRef,onClose,maxHeight,minWidth,panelWidth,align]);
+  if(!open)return null;
+  return createPortal(<div ref={panelRef} role={role} aria-label={ariaLabel}
+    className={'fixed z-[10000] rounded-2xl p-1.5 shadow-2xl overflow-y-auto overscroll-contain transition-opacity duration-150 '+panelClassName+' '+(pos?'opacity-100':'opacity-0 pointer-events-none')}
+    style={{top:pos?.top??0,left:pos?.left??0,width:pos?.width??0,maxHeight:pos?.maxHeight??maxHeight,direction:pos?.direction??'inherit',transformOrigin:pos?.origin??'top',visibility:pos?'visible':'hidden'}}>{children}</div>,document.body);
+}
+export function FancySelect({value,onChange,options,className='',ariaLabel,disabled}:{value:string;onChange:(v:string)=>void;options:{value:string;label:string}[];className?:string;ariaLabel?:string;disabled?:boolean}) {
+  const [open,setOpen]=useState(false);const triggerRef=useRef<HTMLButtonElement>(null);const close=useCallback(()=>setOpen(false),[]);
+  const current=options.find(o=>o.value===value)||options[0];
+  return <div className={'relative '+className}>
+    <button ref={triggerRef} type="button" disabled={disabled} aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="field w-full flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50">
+      <span className="truncate">{current?.label}</span><span className={'shrink-0 transition-transform duration-300 '+(open?'rotate-180':'')}>▾</span>
+    </button>
+    <AnchoredDropdown anchorRef={triggerRef} open={open} onClose={close} maxHeight={288} minWidth={160} role="listbox" ariaLabel={ariaLabel}>
+      {options.map(o=><button key={o.value} type="button" role="option" aria-selected={value===o.value} onClick={()=>{onChange(o.value);setOpen(false);}}
+        className={'w-full text-start px-4 min-h-11 py-2.5 rounded-xl font-bold transition-all duration-200 hover:translate-x-1 hover:scale-[1.02] hover:bg-aw-purple/25 hover:shadow-glow '+(value===o.value?'grad-btn text-white':'text-aw-muted hover:text-white')}>{o.label}</button>)}
+    </AnchoredDropdown>
+  </div>;
 }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
