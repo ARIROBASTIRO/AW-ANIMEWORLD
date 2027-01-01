@@ -5,7 +5,7 @@ import {
 import { seedDb } from '../data/seed';
 import { isSupabaseConfigured, supabase } from './supabase';
 import {
-  uid, type Chapter, type Comic, type Db, type LibraryStatus, type ReaderPrefs,
+  chapterUnitFromTitle, uid, type Chapter, type Comic, type Db, type LibraryStatus, type ReaderPrefs,
   type Role, type User,
 } from './types';
 
@@ -145,7 +145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           createdAt: c.created_at, updatedAt: c.updated_at,
         }));
         const chapters: Chapter[] = ((chaptersRes.data || []) as any[]).map((ch) => ({
-          id: ch.id, comicId: ch.comic_id, unit: ch.unit === 'chapter' ? 'chapter' : 'season',
+          id: ch.id, comicId: ch.comic_id, unit: chapterUnitFromTitle(ch.title),
           number: Number(ch.number), title: ch.title || '',
           pages: pageMap.get(ch.id) || [], published: !!ch.published,
           views: ch.views || 0, createdAt: ch.created_at,
