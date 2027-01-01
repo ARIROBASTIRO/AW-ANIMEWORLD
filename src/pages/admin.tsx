@@ -71,6 +71,7 @@ export function AdminPage() {
   const [msg, setMsg] = useState('');
   const [msgError, setMsgError] = useState(false);
   const [savingChapter, setSavingChapter] = useState(false);
+  const [saveProgress, setSaveProgress] = useState<{ done: number; total: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
 
@@ -275,57 +276,128 @@ export function AdminPage() {
     if (!comic || !pages.length || savingChapter) return;
     const title = chTitle.trim() ? `${chapterUnitLabel(chUnit, 'fa')} ${number} — ${chTitle.trim()}` : `${chapterUnitLabel(chUnit, 'fa')} ${number}`;
     setSavingChapter(true); setMsg(''); setMsgError(false);
+    setSaveProgress({ done: 0, total: pages.length });
+    // Never let a request hang forever behind a «Saving…» button.
+    const withTimeout = async <T,>(p: PromiseLike<T>, ms: number, label: string): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          Promise.resolve(p),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${label}: زمان درخواست تمام شد، اینترنت را چک کن و دوباره تلاش کن / request timed out`)), ms);
+          }),
+        ]);
+      } finally { if (timer) clearTimeout(timer); }
+    };
     try {
       let chapterId = uid();
       const savedPages = pages.map((pg) => ({ id: pg.id, url: pg.url }));
       if (!demo && supabase) {
         const sb = supabase;
-        // Insert the chapter unpublished first; publish only after every page
-        // is confirmed saved, so a failure never leaves a published-empty chapter.
-        const { data, error } = await sb.from('chapters')
-          .insert({ comic_id: comic.id, number, title, published: false })
-          .select('id').single();
-        if (error || !data) throw new Error(error?.message || 'chapter insert failed');
-        chapterId = data.id;
+        // chapters has unique(comic_id, number): a previous interrupted upload
+        // leaves an unpublished empty chapter that would make every retry fail
+        // with a duplicate-key error. Resume that row instead of inserting.
+        const { data: existing, error: existError } = await withTimeout(
+          sb.from('chapters').select('id, published, chapter_pages(count)')
+            .eq('comic_id', comic.id).eq('number', number).maybeSingle(),
+          30_000, 'بررسی فصل موجود');
+        if (existError) throw new Error(existError.message);
+        let createdChapter = false;
+        if (existing) {
+          const existingPages = (existing as any).chapter_pages?.[0]?.count ?? 0;
+          if (existingPages > 0)
+            throw new Error(`این شماره قبلاً با ${existingPages} صفحه وجود دارد؛ اول از «مدیریت فصل‌ها» حذفش کن / this number already exists with ${existingPages} pages; delete it in chapter management first`);
+          chapterId = existing.id;
+          const { error: titleError } = await withTimeout(
+            sb.from('chapters').update({ title, published: false }).eq('id', chapterId),
+            30_000, 'به‌روزرسانی فصل');
+          if (titleError) throw new Error(titleError.message);
+        } else {
+          // Insert unpublished first; publish only after every page is verified.
+          const { data, error } = await withTimeout(
+            sb.from('chapters').insert({ comic_id: comic.id, number, title, published: false })
+              .select('id').single(),
+            30_000, 'ساخت فصل');
+          if (error || !data) throw new Error(error?.message || 'chapter insert failed');
+          chapterId = data.id;
+          createdChapter = true;
+        }
         try {
-          // Store image binaries in Supabase Storage, not as huge base64 strings
-          // inside Postgres rows. This keeps chapter publishing reliable on mobile
-          // and avoids request-size limits for full-resolution manga pages.
-          const uploadedPaths: string[] = [];
-          try {
-            for (let i = 0; i < pages.length; i++) {
-              const pg = pages[i];
-              const ext = (pg.name.match(/\.([a-z0-9]+)$/i)?.[1] || 'webp').toLowerCase();
-              const storagePath = `${comic.id}/${chapterId}/${String(i + 1).padStart(4, '0')}.${ext}`;
-              const contentType = pg.blob.type || (ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
-              const { error: uploadError } = await sb.storage.from('pages').upload(storagePath, pg.blob, { contentType, upsert: false });
-              if (uploadError) throw new Error(`آپلود صفحه ${i + 1} ناموفق بود: ${uploadError.message}`);
-              uploadedPaths.push(storagePath);
-              const { data: publicUrl } = sb.storage.from('pages').getPublicUrl(storagePath);
-              savedPages[i] = { id: pg.id, url: publicUrl.publicUrl };
+          // Upload page binaries to Storage with limited parallelism, one
+          // automatic retry per page, a timeout per page, and live progress —
+          // sequential uploads of 30+ pages on mobile looked like a hang.
+          // upsert:true makes resuming an interrupted upload safe.
+          const uploadedPaths: string[] = new Array(pages.length);
+          let doneCount = 0;
+          let nextIndex = 0;
+          const uploadOne = async (i: number) => {
+            const pg = pages[i];
+            const ext = (pg.name.match(/\.([a-z0-9]+)$/i)?.[1] || 'webp').toLowerCase();
+            const storagePath = `${comic.id}/${chapterId}/${String(i + 1).padStart(4, '0')}.${ext}`;
+            const contentType = pg.blob.type || (ext === 'jpg' ? 'image/jpeg' : `image/${ext}`);
+            let lastError: Error | null = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                const { error: uploadError } = await withTimeout(
+                  sb.storage.from('pages').upload(storagePath, pg.blob, { contentType, upsert: true }),
+                  90_000, `آپلود صفحه ${i + 1}`);
+                if (uploadError) throw new Error(uploadError.message);
+                lastError = null;
+                break;
+              } catch (err) {
+                lastError = err instanceof Error ? err : new Error(String(err));
+                if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+              }
             }
-            const rows = savedPages.map((pg, i) => ({ chapter_id: chapterId, image_url: pg.url, storage_path: uploadedPaths[i], sort_order: i }));
-            const { error: pageError } = await sb.from('chapter_pages').insert(rows);
+            if (lastError) throw new Error(`آپلود صفحه ${i + 1} ناموفق بود: ${lastError.message}`);
+            uploadedPaths[i] = storagePath;
+            const { data: publicUrl } = sb.storage.from('pages').getPublicUrl(storagePath);
+            savedPages[i] = { id: pg.id, url: publicUrl.publicUrl };
+            doneCount += 1;
+            setSaveProgress({ done: doneCount, total: pages.length });
+          };
+          const workers = Array.from({ length: Math.min(4, pages.length) }, async () => {
+            while (nextIndex < pages.length) {
+              const i = nextIndex;
+              nextIndex += 1;
+              await uploadOne(i);
+            }
+          });
+          await Promise.all(workers);
+          // Clear any partial page rows from an earlier attempt, then insert
+          // fresh rows in batches and verify the exact count before publishing.
+          const { error: clearError } = await withTimeout(
+            sb.from('chapter_pages').delete().eq('chapter_id', chapterId),
+            30_000, 'پاک‌کردن صفحه‌های قبلی');
+          if (clearError) throw new Error(clearError.message);
+          const rows = savedPages.map((pg, i) => ({ chapter_id: chapterId, image_url: pg.url, storage_path: uploadedPaths[i], sort_order: i }));
+          for (let start = 0; start < rows.length; start += 20) {
+            const { error: pageError } = await withTimeout(
+              sb.from('chapter_pages').insert(rows.slice(start, start + 20)),
+              30_000, 'ذخیره‌ی صفحه‌ها');
             if (pageError) throw new Error(pageError.message);
-          } catch (uploadErr) {
-            if (uploadedPaths.length) await sb.storage.from('pages').remove(uploadedPaths);
-            throw uploadErr;
           }
-          // Verify the pages really landed before claiming success.
-          const { count, error: countError } = await sb.from('chapter_pages')
-            .select('id', { count: 'exact', head: true }).eq('chapter_id', chapterId);
+          const { count, error: countError } = await withTimeout(
+            sb.from('chapter_pages').select('id', { count: 'exact', head: true }).eq('chapter_id', chapterId),
+            30_000, 'شمارش صفحه‌ها');
           if (countError) throw new Error(countError.message);
           if (count !== pages.length)
             throw new Error(`فقط ${count ?? 0} از ${pages.length} صفحه ذخیره شد / only ${count ?? 0} of ${pages.length} pages saved`);
           if (chPublished) {
-            const { error: pubError } = await sb.from('chapters')
-              .update({ published: true }).eq('id', chapterId);
+            const { error: pubError } = await withTimeout(
+              sb.from('chapters').update({ published: true }).eq('id', chapterId),
+              30_000, 'انتشار فصل');
             if (pubError) throw new Error(pubError.message);
           }
         } catch (err) {
-          // Roll back the half-saved chapter (pages cascade-delete with it) so
-          // nothing empty or partial is left behind, then surface the error.
-          await sb.from('chapters').delete().eq('id', chapterId);
+          // Roll back only a chapter created in this attempt. A resumed chapter
+          // stays unpublished so the next retry continues it instead of hitting
+          // the unique-number wall; uploaded files are kept for that resume.
+          if (createdChapter) {
+            try {
+              await withTimeout(sb.from('chapters').delete().eq('id', chapterId), 15_000, 'حذف فصل نیمه‌کاره');
+            } catch { /* surfaced via the original error below */ }
+          }
           throw err;
         }
       }
@@ -336,7 +408,7 @@ export function AdminPage() {
       };
       update((d) => ({
         ...d,
-        chapters: [...d.chapters, chapter],
+        chapters: [...d.chapters.filter((c) => c.id !== chapter.id), chapter],
         comics: d.comics.map((c) => c.id === comic.id ? { ...c, updatedAt: new Date().toISOString() } : c),
       }));
       if (chPublished) {
@@ -354,6 +426,7 @@ export function AdminPage() {
       setMsg(`✗ ذخیره‌ی فصل ناموفق بود و چیزی منتشر نشد؛ صفحه‌ها هنوز اینجان، دوباره تلاش کن. / Chapter save failed, nothing was published; your pages are still here, try again. (${err instanceof Error ? err.message : String(err)})`);
     } finally {
       setSavingChapter(false);
+      setSaveProgress(null);
     }
   };
 
@@ -560,7 +633,9 @@ export function AdminPage() {
                 {t('publish')}
               </label>
               <button disabled={!pages.length || savingChapter} className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow disabled:opacity-40">
-                {savingChapter ? 'در حال ذخیره… / Saving…' : chPublished ? t('publish') : t('draft')}
+                {savingChapter
+                  ? `در حال آپلود صفحه‌ها ${saveProgress ? `${saveProgress.done}/${saveProgress.total}` : ''}… / Uploading pages ${saveProgress ? `${saveProgress.done}/${saveProgress.total}` : ''}…`
+                  : chPublished ? t('publish') : t('draft')}
               </button>
             </div>
           </form>
