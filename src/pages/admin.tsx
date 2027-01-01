@@ -634,7 +634,7 @@ export function AdminPage() {
               </label>
               <button disabled={!pages.length || savingChapter} className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow disabled:opacity-40">
                 {savingChapter
-                  ? `در حال آپلود صفحه‌ها ${saveProgress ? `${saveProgress.done}/${saveProgress.total}` : ''}… / Uploading pages ${saveProgress ? `${saveProgress.done}/${saveProgress.total}` : ''}…`
+                  ? saveProgress ? `${saveProgress.done}/${saveProgress.total}` : `0/${pages.length}`
                   : chPublished ? t('publish') : t('draft')}
               </button>
             </div>
