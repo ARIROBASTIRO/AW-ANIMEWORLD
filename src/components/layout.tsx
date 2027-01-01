@@ -163,7 +163,18 @@ export function Layout() {
       )}
       <header className="sticky top-0 z-[60] backdrop-blur-xl bg-aw-bg/75 border-b border-aw-purple/15">
         <div className="aw-container h-14 sm:h-16 flex items-center gap-2 sm:gap-4">
-          <Logo />
+          <div className="relative shrink-0">
+            <Logo />
+            <button
+              type="button"
+              className="lg:hidden absolute start-1 bottom-1 z-10 grid h-7 w-7 place-items-center rounded-full border border-white/25 bg-black/75 text-white shadow-lg backdrop-blur-md"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? <X size={17} /> : <Menu size={17} />}
+            </button>
+          </div>
           <nav className="hidden lg:flex items-center gap-1 ms-2">
             {NAV.map(({ to, key }) => (
               <NavLink key={to} to={to} end={to === '/'}
@@ -208,9 +219,6 @@ export function Layout() {
           ) : (
             <Link to="/auth" className="grad-btn text-white font-bold text-sm px-4 min-h-11 inline-flex items-center rounded-full shadow-glow">{t('login')}</Link>
           )}
-          <button className="lg:hidden grid place-items-center min-w-11 min-h-11" onClick={() => setMenuOpen((v) => !v)} aria-label="Menu" aria-expanded={menuOpen}>
-            {menuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
         </div>
       </header>
         <AnimatePresence>
