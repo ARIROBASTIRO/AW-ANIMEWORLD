@@ -13,7 +13,7 @@ import { FancySelect, PageArt } from '../components/ui';
 export default function Reader() {
   const { comicSlug, chapterId } = useParams();
   const { t, lang } = useI18n();
-  const { db, user, prefs, setPrefs, comicBySlug, chaptersOf, saveProgress, update } = useStore();
+  const { db, user, prefs, setPrefs, comicBySlug, chaptersOf, saveProgress, update, loading } = useStore();
   const navigate = useNavigate();
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -21,7 +21,14 @@ export default function Reader() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reported, setReported] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const lastSave = useRef(0);
+  // Vertical-resume bookkeeping: which chapter's saved page was restored,
+  // and whether we are still pinning the scroll position while images load.
+  const restoredForRef = useRef<string | null>(null);
+  const restoringRef = useRef(false);
+  const restorePageRef = useRef(0);
+  const prevModeRef = useRef(prefs.mode);
 
   const comic = comicSlug ? comicBySlug(comicSlug) : undefined;
   const chapters = useMemo(() => (comic ? chaptersOf(comic.id) : []), [comic, chaptersOf]);
@@ -32,16 +39,71 @@ export default function Reader() {
   const totalPages = chapter?.pages.length || 0;
   const percent = totalPages ? Math.round(((page + 1) / totalPages) * 100) : 0;
 
-  // Restore saved page for this chapter.
+  const scrollToPage = useCallback((pg: number) => {
+    const el = scrollRef.current;
+    const target = pageRefs.current[pg];
+    if (!el || !target) return false;
+    const top = el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+    el.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+    return true;
+  }, []);
+
+  // Pin the vertical scroll position to a page until layout settles.
+  // Images are lazy-loaded with unknown heights, so a single scroll on
+  // mount lands in the wrong place as pages above load and grow.
+  const beginVerticalRestore = useCallback((pg: number) => {
+    restorePageRef.current = pg;
+    restoringRef.current = true;
+    let lastHeight = -1;
+    let stableChecks = 0;
+    let tries = 0;
+    const tick = () => {
+      if (!restoringRef.current) return;
+      scrollToPage(restorePageRef.current);
+      const el = scrollRef.current;
+      const img = pageRefs.current[restorePageRef.current]?.querySelector('img');
+      const height = el ? el.scrollHeight : 0;
+      if (height === lastHeight && (!img || img.complete)) stableChecks += 1;
+      else stableChecks = 0;
+      lastHeight = height;
+      tries += 1;
+      // Done once heights stop changing, or give up after ~6s so the
+      // reader never fights the user.
+      if (stableChecks >= 4 || tries > 50) { restoringRef.current = false; return; }
+      timer = window.setTimeout(tick, 120);
+    };
+    let timer = window.setTimeout(tick, 0);
+    return () => { window.clearTimeout(timer); restoringRef.current = false; };
+  }, [scrollToPage]);
+
+  // Restore saved page for this chapter (once catalog/progress are loaded).
   useEffect(() => {
-    if (!comic || !chapter || !user) { setPage(0); return; }
-    const p = db.progress.find((x) => x.userId === user.id && x.comicId === comic.id && x.chapterId === chapter.id);
-    setPage(p ? Math.min(p.page, Math.max(0, chapter.pages.length - 1)) : 0);
+    if (!comic || !chapter || loading) return;
+    if (restoredForRef.current === chapter.id) return;
+    restoredForRef.current = chapter.id;
+    const p = user
+      ? db.progress.find((x) => x.userId === user.id && x.comicId === comic.id && x.chapterId === chapter.id)
+      : undefined;
+    const saved = p ? Math.min(p.page, Math.max(0, chapter.pages.length - 1)) : 0;
+    setPage(saved);
+    if (prefs.mode === 'vertical' && saved > 0) return beginVerticalRestore(saved);
+    if (prefs.mode === 'vertical') scrollRef.current?.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chapterId]);
+  }, [chapterId, comic?.id, chapter?.id, user?.id, loading]);
+
+  // Switching into vertical mode mid-chapter: land on the current page.
+  useEffect(() => {
+    const prevMode = prevModeRef.current;
+    prevModeRef.current = prefs.mode;
+    if (prevMode !== 'vertical' && prefs.mode === 'vertical' && page > 0) {
+      return beginVerticalRestore(page);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefs.mode]);
 
   const persist = useCallback((pg: number) => {
     if (!comic || !chapter || !user) return;
+    if (restoredForRef.current !== chapter.id) return;
     const now = Date.now();
     if (now - lastSave.current < 800) return;
     lastSave.current = now;
@@ -80,11 +142,21 @@ export default function Reader() {
   // Vertical mode: track scroll progress.
   const onScroll = () => {
     const el = scrollRef.current;
-    if (!el || !totalPages) return;
-    const ratio = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
-    const pg = Math.min(totalPages - 1, Math.floor(ratio * totalPages));
+    if (!el || !totalPages || restoringRef.current) return;
+    // Current page = last page whose top has passed the upper third of
+    // the viewport (accurate even when page heights differ).
+    const threshold = el.getBoundingClientRect().top + el.clientHeight * 0.35;
+    let pg = 0;
+    for (let i = 0; i < pageRefs.current.length; i += 1) {
+      const node = pageRefs.current[i];
+      if (node && node.getBoundingClientRect().top <= threshold) pg = i;
+      else if (node) break;
+    }
     if (pg !== page) setPage(pg);
   };
+
+  // Any real user gesture cancels the resume pinning immediately.
+  const cancelRestore = () => { restoringRef.current = false; };
 
   if (!comic) return <Navigate to="/explore" replace />;
   if (!chapter) return <Navigate to={`/comic/${comic.slug}`} replace />;
@@ -106,8 +178,10 @@ export default function Reader() {
     setReported(true);
   };
 
-  const pageEl = (url: string, key: string) => (
-    <div key={key} style={{ marginBottom: prefs.mode === 'vertical' ? prefs.pageSpacing : 0 }}>
+  const pageEl = (url: string, key: string, index?: number) => (
+    <div key={key}
+      ref={index === undefined ? undefined : (node) => { pageRefs.current[index] = node; }}
+      style={{ marginBottom: prefs.mode === 'vertical' ? prefs.pageSpacing : 0 }}>
       <PageArt url={url}
         className={`${prefs.fit === 'width' ? 'w-full' : 'h-[calc(100vh-140px)] w-auto mx-auto'} block select-none`} />
     </div>
@@ -210,9 +284,11 @@ export default function Reader() {
       {/* Reading area */}
       {prefs.mode === 'vertical' ? (
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto"
+          onPointerDown={cancelRestore} onWheel={cancelRestore} onTouchStart={cancelRestore}
+          onLoadCapture={() => { if (restoringRef.current) scrollToPage(restorePageRef.current); }}
           onClick={() => setToolbar((v) => !v)}>
           <div className="mx-auto py-2 sm:py-4 px-0 sm:px-2" style={{ maxWidth: 860 * zoom }}>
-            {chapter.pages.map((p) => pageEl(p.url, p.id))}
+            {chapter.pages.map((p, i) => pageEl(p.url, p.id, i))}
             <ChapterEnd comicSlug={comic.slug} prev={prev} next={next} onComplete={markCompleted} />
           </div>
         </div>
