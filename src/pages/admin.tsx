@@ -68,6 +68,8 @@ export function AdminPage() {
   const [pages, setPages] = useState<{ id: string; url: string; name: string }[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [msg, setMsg] = useState('');
+  const [msgError, setMsgError] = useState(false);
+  const [savingChapter, setSavingChapter] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const folderRef = useRef<HTMLInputElement>(null);
 
@@ -94,7 +96,7 @@ export function AdminPage() {
     }));
     if (!demo) await syncComicToSupabase(comic, isNew);
     setEditing(null);
-    setMsg(`✓ ${comic.title}`);
+    setMsgError(false); setMsg(`✓ ${comic.title}`);
   };
 
   const deleteComic = (comic: Comic) => {
@@ -119,7 +121,7 @@ export function AdminPage() {
           for (const e of entries) {
             collected.push({ name: e.name.split('/').pop() || e.name, blob: await e.async('blob') });
           }
-        } catch { setMsg('ZIP خوانده نشد / Could not read ZIP'); }
+        } catch { setMsgError(true); setMsg('ZIP خوانده نشد / Could not read ZIP'); }
       } else if (file.type.startsWith('image/') || IMG.test(file.name)) {
         collected.push({ name: file.name, blob: file });
       }
@@ -168,36 +170,80 @@ export function AdminPage() {
   const saveChapter = async (e: FormEvent) => {
     e.preventDefault();
     const comic = db.comics.find((c) => c.id === chapterComicId) || sortedComics[0];
-    if (!comic || !pages.length) return;
-    const chapter: Chapter = {
-      id: uid(), comicId: comic.id, number: chNumber,
-      title: chTitle.trim() ? `${chUnit} ${chNumber} — ${chTitle.trim()}` : `${chUnit} ${chNumber}`,
-      pages: pages.map((p) => ({ id: p.id, url: p.url })),
-      published: chPublished, views: 0, createdAt: new Date().toISOString(),
-    };
-    update((d) => ({
-      ...d,
-      chapters: [...d.chapters, chapter],
-      comics: d.comics.map((c) => c.id === comic.id ? { ...c, updatedAt: new Date().toISOString() } : c),
-    }));
-    if (!demo && supabase) {
-      const { data, error } = await supabase.from('chapters')
-        .insert({ comic_id: comic.id, number: chNumber, title: chapter.title, published: chPublished })
-        .select('id').single();
-      if (!error && data) {
-        await supabase.from('chapter_pages').insert(
-          chapter.pages.map((p, i) => ({ chapter_id: data.id, image_url: p.url, sort_order: i })),
-        );
-      } else if (error) console.error('Supabase chapter sync failed', error.message);
+    if (!comic || !pages.length || savingChapter) return;
+    const title = chTitle.trim() ? `${chUnit} ${chNumber} — ${chTitle.trim()}` : `${chUnit} ${chNumber}`;
+    setSavingChapter(true); setMsg(''); setMsgError(false);
+    try {
+      let chapterId = uid();
+      if (!demo && supabase) {
+        const sb = supabase;
+        // Insert the chapter unpublished first; publish only after every page
+        // is confirmed saved, so a failure never leaves a published-empty chapter.
+        const { data, error } = await sb.from('chapters')
+          .insert({ comic_id: comic.id, number: chNumber, title, published: false })
+          .select('id').single();
+        if (error || !data) throw new Error(error?.message || 'chapter insert failed');
+        chapterId = data.id;
+        try {
+          // Page images are data URLs and can be several MB each, so insert in
+          // small batches bounded by both count and total payload size instead
+          // of one giant request that can be rejected wholesale.
+          const rows = pages.map((pg, i) => ({ chapter_id: chapterId, image_url: pg.url, sort_order: i }));
+          let batch: typeof rows = []; let batchChars = 0;
+          const flush = async () => {
+            if (!batch.length) return;
+            const { error: pageError } = await sb.from('chapter_pages').insert(batch);
+            if (pageError) throw new Error(pageError.message);
+            batch = []; batchChars = 0;
+          };
+          for (const row of rows) {
+            if (batch.length && (batch.length >= 5 || batchChars + row.image_url.length > 2_000_000)) await flush();
+            batch.push(row); batchChars += row.image_url.length;
+          }
+          await flush();
+          // Verify the pages really landed before claiming success.
+          const { count, error: countError } = await sb.from('chapter_pages')
+            .select('id', { count: 'exact', head: true }).eq('chapter_id', chapterId);
+          if (countError) throw new Error(countError.message);
+          if (count !== pages.length)
+            throw new Error(`فقط ${count ?? 0} از ${pages.length} صفحه ذخیره شد / only ${count ?? 0} of ${pages.length} pages saved`);
+          if (chPublished) {
+            const { error: pubError } = await sb.from('chapters')
+              .update({ published: true }).eq('id', chapterId);
+            if (pubError) throw new Error(pubError.message);
+          }
+        } catch (err) {
+          // Roll back the half-saved chapter (pages cascade-delete with it) so
+          // nothing empty or partial is left behind, then surface the error.
+          await sb.from('chapters').delete().eq('id', chapterId);
+          throw err;
+        }
+      }
+      const chapter: Chapter = {
+        id: chapterId, comicId: comic.id, number: chNumber, title,
+        pages: pages.map((pg) => ({ id: pg.id, url: pg.url })),
+        published: chPublished, views: 0, createdAt: new Date().toISOString(),
+      };
+      update((d) => ({
+        ...d,
+        chapters: [...d.chapters, chapter],
+        comics: d.comics.map((c) => c.id === comic.id ? { ...c, updatedAt: new Date().toISOString() } : c),
+      }));
+      if (chPublished) {
+        db.follows.filter((f) => f.comicId === comic.id).forEach((f) => {
+          if (localStorage.getItem('aw-chapter-alerts') !== '0' || f.userId !== user?.id)
+            notify(f.userId, 'chapter', comic.title, `${t('chapter')} ${chNumber}`, `/read/${comic.slug}/${chapter.id}`);
+        });
+      }
+      setPages([]); setChTitle(''); setChNumber(chNumber + 1);
+      setMsg(`✓ ${comic.title} — ${t('chapter')} ${chNumber} (${chapter.pages.length} ${t('pages')})`);
+    } catch (err) {
+      console.error('Chapter save failed', err);
+      setMsgError(true);
+      setMsg(`✗ ذخیره‌ی فصل ناموفق بود و چیزی منتشر نشد؛ صفحه‌ها هنوز اینجان، دوباره تلاش کن. / Chapter save failed, nothing was published; your pages are still here, try again. (${err instanceof Error ? err.message : String(err)})`);
+    } finally {
+      setSavingChapter(false);
     }
-    if (chPublished) {
-      db.follows.filter((f) => f.comicId === comic.id).forEach((f) => {
-        if (localStorage.getItem('aw-chapter-alerts') !== '0' || f.userId !== user?.id)
-          notify(f.userId, 'chapter', comic.title, `${t('chapter')} ${chNumber}`, `/read/${comic.slug}/${chapter.id}`);
-      });
-    }
-    setPages([]); setChTitle(''); setChNumber(chNumber + 1);
-    setMsg(`✓ ${comic.title} — ${t('chapter')} ${chNumber} (${chapter.pages.length} ${t('pages')})`);
   };
 
   return (
@@ -206,7 +252,7 @@ export function AdminPage() {
         <h1 className="page-title flex items-center gap-3">
           <Shield className="text-aw-purple" size={32} />{t('admin')} <span className="grad-text">AW</span>
         </h1>
-        {msg && <p className="mt-4 text-emerald-300 font-bold">{msg}</p>}
+        {msg && <p className={`mt-4 font-bold ${msgError ? 'text-rose-300' : 'text-emerald-300'}`}>{msg}</p>}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-7">
           {[
@@ -401,8 +447,8 @@ export function AdminPage() {
                 <input type="checkbox" checked={chPublished} onChange={(e) => setChPublished(e.target.checked)} className="accent-purple-500" />
                 {t('publish')}
               </label>
-              <button disabled={!pages.length} className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow disabled:opacity-40">
-                {chPublished ? t('publish') : t('draft')}
+              <button disabled={!pages.length || savingChapter} className="grad-btn text-white font-black px-7 py-3 rounded-full shadow-glow disabled:opacity-40">
+                {savingChapter ? 'در حال ذخیره… / Saving…' : chPublished ? t('publish') : t('draft')}
               </button>
             </div>
           </form>
