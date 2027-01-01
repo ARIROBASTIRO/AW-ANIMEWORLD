@@ -28,7 +28,7 @@ function Hero({ comics }: { comics: Comic[] }) {
   const desc = lang === 'fa' ? comic.descriptionFa : comic.description;
 
   return (
-    <section className="relative mt-4 rounded-[2rem] overflow-hidden shadow-card min-h-[min(78dvh,430px)] md:min-h-[480px]">
+    <section className="relative mt-4 rounded-[2rem] overflow-hidden shadow-card min-h-[min(74dvh,560px)] md:min-h-[480px]">
       <AnimatePresence mode="wait">
         <motion.div key={comic.id} className="absolute inset-0"
           initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
@@ -41,21 +41,21 @@ function Hero({ comics }: { comics: Comic[] }) {
                 <img src={comic.coverUrl} alt={comic.title} className="absolute inset-0 w-full h-full object-cover object-top sm:inset-y-0 sm:end-0 sm:start-auto sm:w-auto sm:max-w-[55%] sm:object-contain" />
               </>
             ) : <Cover comic={comic} className="w-full h-full" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-aw-bg via-aw-bg/55 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-aw-bg/85 via-aw-bg/20 to-transparent" />
           <div className="absolute inset-0" style={{ background: dir === 'rtl'
-            ? 'linear-gradient(to left, rgba(8,7,16,.88), transparent 65%)'
-            : 'linear-gradient(to right, rgba(8,7,16,.88), transparent 65%)' }} />
+            ? 'linear-gradient(to left, rgba(8,7,16,.45), transparent 60%)'
+            : 'linear-gradient(to right, rgba(8,7,16,.45), transparent 60%)' }} />
         </motion.div>
       </AnimatePresence>
 
-      <div className="relative z-10 flex flex-col justify-end min-h-[min(78dvh,430px)] md:min-h-[480px] p-4 pb-16 sm:p-6 sm:pb-6 md:p-10">
+      <div className="relative z-10 flex flex-col justify-end min-h-[min(74dvh,560px)] md:min-h-[480px] p-3 pb-12 sm:p-6 sm:pb-6 md:p-10">
         <motion.div key={comic.id + '-txt'} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-          className="w-full max-w-xl rounded-[1.75rem] border border-white/10 bg-black/40 backdrop-blur-md p-4 sm:p-6 shadow-card">
+          className="w-full max-w-xl rounded-3xl border border-white/10 bg-black/25 backdrop-blur-sm p-3.5 sm:p-6 shadow-card">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-black tracking-[.2em] px-2.5 py-1 rounded-full grad-btn text-white uppercase">{comic.type}</span>
             <StatusBadge status={comic.status} />
           </div>
-          <h1 className="font-black leading-tight drop-shadow mt-3" style={{fontSize:'clamp(1.7rem,7vw,3rem)'}}>{title}</h1>
+          <h1 className="font-black leading-tight drop-shadow mt-2 sm:mt-3" style={{fontSize:'clamp(1.35rem,6vw,3rem)'}}>{title}</h1>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-sm">
             {latest && <span className="text-aw-cyan font-bold">{t('lastChapter')}: {chapterUnitLabel(latest.unit, lang)} {latest.number}</span>}
             {comic.rating > 0 && (
@@ -63,21 +63,21 @@ function Hero({ comics }: { comics: Comic[] }) {
             )}
             <span className="flex items-center gap-1 text-aw-muted"><Eye size={14} />{fmtNum(comic.views)}</span>
           </div>
-          {desc && <p className="text-aw-muted mt-3 leading-relaxed line-clamp-2 max-w-xl text-sm sm:text-base">{desc}</p>}
-          {comic.genres.length > 0 && <div className="mt-3"><GenreChips genres={comic.genres} /></div>}
-          <div className="grid grid-cols-2 gap-2.5 mt-5 sm:flex sm:flex-wrap sm:gap-3">
+          {desc && <p className="hidden sm:block text-aw-muted mt-3 leading-relaxed line-clamp-2 max-w-xl text-sm sm:text-base">{desc}</p>}
+          {comic.genres.length > 0 && <div className="hidden sm:block mt-3"><GenreChips genres={comic.genres} /></div>}
+          <div className="flex gap-2 mt-3.5 sm:mt-5 sm:flex-wrap sm:gap-3">
             {latest && (
               <Link to={`/read/${comic.slug}/${latest.id}`}
-                className="col-span-2 sm:col-span-1 grad-btn text-white font-black h-12 px-6 rounded-2xl flex items-center justify-center gap-2 shadow-glow">
+                className="flex-[1.25] grad-btn text-white font-black h-11 sm:h-12 px-3 sm:px-6 rounded-2xl flex items-center justify-center gap-1.5 text-[13px] sm:text-base whitespace-nowrap min-w-0 shadow-glow">
                 <Play size={18} className="fill-white" />{t('readNow')}
               </Link>
             )}
-            <Link to={`/comic/${comic.slug}`} className="glass font-bold h-12 px-6 rounded-2xl flex items-center justify-center hover:border-aw-purple/60 transition">
+            <Link to={`/comic/${comic.slug}`} className="flex-1 glass font-bold h-11 sm:h-12 px-3 sm:px-6 rounded-2xl flex items-center justify-center text-[13px] sm:text-base whitespace-nowrap min-w-0 hover:border-aw-purple/60 transition">
               {t('details')}
             </Link>
             {user && (
               <button onClick={() => toggleLibrary(comic.id)}
-                className={`glass font-bold h-12 px-5 rounded-2xl flex items-center justify-center gap-2 transition ${inLib ? 'text-aw-pink border-aw-pink/50' : ''}`}>
+                className={`flex-1 glass font-bold h-11 sm:h-12 px-3 sm:px-5 rounded-2xl flex items-center justify-center gap-1.5 text-[13px] sm:text-base whitespace-nowrap min-w-0 transition ${inLib ? 'text-aw-pink border-aw-pink/50' : ''}`}>
                 <Bookmark size={17} className={inLib ? 'fill-aw-pink' : ''} />{t(inLib ? 'inLibrary' : 'addLibrary')}
               </button>
             )}
