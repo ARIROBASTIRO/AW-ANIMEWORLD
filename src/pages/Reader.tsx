@@ -29,6 +29,10 @@ export default function Reader() {
   const restoringRef = useRef(false);
   const restorePageRef = useRef(0);
   const prevModeRef = useRef(prefs.mode);
+  // Page-mode gesture bookkeeping: a vertical scroll inside a tall page
+  // must never be mistaken for a horizontal swipe to another page.
+  const pageScrollRef = useRef<HTMLDivElement>(null);
+  const touchRef = useRef<{ x: number; y: number; scrollTop: number } | null>(null);
 
   const comic = comicSlug ? comicBySlug(comicSlug) : undefined;
   const chapters = useMemo(() => (comic ? chaptersOf(comic.id) : []), [comic, chaptersOf]);
@@ -294,17 +298,32 @@ export default function Reader() {
         </div>
       ) : (
         <div className="flex-1 relative overflow-hidden flex items-center justify-center"
-          onTouchStart={(e) => { (e.currentTarget as any)._tx = e.touches[0].clientX; }}
+          onTouchStart={(e) => {
+            touchRef.current = {
+              x: e.touches[0].clientX,
+              y: e.touches[0].clientY,
+              scrollTop: pageScrollRef.current?.scrollTop ?? 0,
+            };
+          }}
           onTouchEnd={(e) => {
-            const start = (e.currentTarget as any)._tx as number | undefined;
-            if (start === undefined) return;
-            const dx = e.changedTouches[0].clientX - start;
-            if (Math.abs(dx) < 45) return;
+            const start = touchRef.current;
+            touchRef.current = null;
+            if (!start) return;
+            const dx = e.changedTouches[0].clientX - start.x;
+            const dy = e.changedTouches[0].clientY - start.y;
+            // Scrolling within a tall page is reading, not navigation:
+            // if the page actually scrolled, or the gesture was mostly
+            // vertical/diagonal, never change page. Only a clearly
+            // horizontal swipe turns the page.
+            const scrolled = Math.abs((pageScrollRef.current?.scrollTop ?? 0) - start.scrollTop) > 4;
+            if (scrolled) return;
+            if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
             const forwardSwipe = prefs.direction === 'rtl' ? dx > 0 : dx < 0;
             stepPage(forwardSwipe ? 1 : -1);
-          }}>
+          }}
+          onTouchCancel={() => { touchRef.current = null; }}>
           <AnimatePresence mode="wait">
-            <motion.div key={page} initial={{ opacity: 0, x: prefs.direction === 'rtl' ? -40 : 40 }}
+            <motion.div key={page} ref={pageScrollRef} initial={{ opacity: 0, x: prefs.direction === 'rtl' ? -40 : 40 }}
               animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
               style={{ width: `min(${860 * zoom}px, 96vw)` }} className="max-h-full overflow-y-auto no-scrollbar">
               {chapter.pages[page] && pageEl(chapter.pages[page].url, chapter.pages[page].id)}
